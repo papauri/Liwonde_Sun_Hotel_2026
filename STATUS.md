@@ -251,8 +251,11 @@ Measured 10-17 Nov: about 55 model calls per commit, 97% on Opus, department-lea
 
 ## Sheet view build log (run started 2026-11-29, session 66bedc76, owner "Lets do it in this session")
 - Cron 29e75167 (session-only, :17/:37/:57) auto-continues; if this window closed, continue by hand from the step below.
-- Step: B1 BUILT (new tests stock_count_grid 19, stock_ingredients_grid_save 25, stock_reorder_grid 14, sheet_grid_test
-  106), MID-REVIEW: qa-auditor (accounting lead PASSED). Bundle C COMPLETE: S11 Reports read-only grid SHIPPED
+- Step: B2 BUILDING (fresh dept-stock-lead: S7 Wastage, S8 Recipes, S9 Receiving; then qa-auditor + accounting lead
+  + final-review (Fable) after Opus passes). B1 SHIPPED Liwonde 53739ed / Rosalyn's 6bb6326 (reviews: accounting
+  PASS; qa-auditor 2 blockers fixed + re-checked). B1 LATER: budget grid big moves not flagged; cost log drops trailing
+  zero ("0.013"); presence box in toolbar only on Stock Count; budget save names first bad row only; Stock Items cost
+  stays in the Edit form (plan said grid + review: owner may ask); stock_budget_audit test rows 1000/1001 left on Liwonde. Bundle C COMPLETE: S11 Reports read-only grid SHIPPED
   Liwonde 5d6a6b0 / Rosalyn's fed96d2 (sort fix done). Cron kept until B2 ships (run = A, B1, B2, C). Was: B1 BUILDING (dept-stock-lead: S2 Stock Count, S4 Stock Items, S5 Reorder, S6 Budget; one ship) and
   C: S3 Menu grid SHIPPED Liwonde 4fd68a8 / Rosalyn's 63efe18 (uses only the committed engine API; reviews: presence
   test list + database error aborts the save, both fixed). S11 Reports read-only grid BUILDING (ui-builder).
