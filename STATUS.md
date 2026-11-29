@@ -254,6 +254,17 @@ Measured 10-17 Nov: about 55 model calls per commit, 97% on Opus, department-lea
 - Owner add-on 2026-11-29 SHIPPED: column sorting on every grid + small unit columns (Stock Items, Stock Count),
   Liwonde 52ffee4 / Rosalyn's df88af2 (qa-auditor 2 blockers fixed + re-checked). LATER: stock-count.php should send
   singular measure names (grid's oneOf() makes "buses" -> "buse", display only). B2 builder told: key by row id.
+- RUN COMPLETE 2026-11-29: B2 SHIPPED Liwonde 99fcd9c / Rosalyn's 46bf86e (qa-auditor PASS, accounting PASS, Fable
+  final-review PASS). All of A, B1, B2, C shipped + ported; auto-continue cron 29e75167 deleted. B2 LATER (Fable):
+  wastage grid submits hidden rows without the validity check Receiving has; browser vs server rounding on odd pack
+  sizes in receive price log; wastage toList() on a duplicate item stores List view as the device choice; expiry
+  dates / over-delivery notes / wastage date not in the review list. Test-harness LATER: pos_kds_stock_accounting
+  cleanup leaves 1 stock_adjustments + 1 stock_batch_deductions row (a deleted test order's deduction; removed by id
+  2026-11-29, Liwonde clean: yes).
+- IN PROGRESS: owner decision 2026-11-29 (one patch, B2's dept-stock-lead + qa-auditor + accounting lead):
+  (1) recipe amount changes are logged in Staff activity "Price & value changes" from BOTH the grid and List view
+  save_recipe (per dish + ingredient, old -> new, lines added/removed shown as none -> x / x -> removed, same
+  transaction); (2) the Wastage review window shows the estimated cost of each line and the total.
 - Step: B2 BUILDING (fresh dept-stock-lead: S7 Wastage, S8 Recipes, S9 Receiving; then qa-auditor + accounting lead
   + final-review (Fable) after Opus passes). B1 SHIPPED Liwonde 53739ed / Rosalyn's 6bb6326 (reviews: accounting
   PASS; qa-auditor 2 blockers fixed + re-checked). B1 LATER: budget grid big moves not flagged; cost log drops trailing
