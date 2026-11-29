@@ -251,6 +251,9 @@ Measured 10-17 Nov: about 55 model calls per commit, 97% on Opus, department-lea
 
 ## Sheet view build log (run started 2026-11-29, session 66bedc76, owner "Lets do it in this session")
 - Cron 29e75167 (session-only, :17/:37/:57) auto-continues; if this window closed, continue by hand from the step below.
+- Owner add-on 2026-11-29 SHIPPED: column sorting on every grid + small unit columns (Stock Items, Stock Count),
+  Liwonde 52ffee4 / Rosalyn's df88af2 (qa-auditor 2 blockers fixed + re-checked). LATER: stock-count.php should send
+  singular measure names (grid's oneOf() makes "buses" -> "buse", display only). B2 builder told: key by row id.
 - Step: B2 BUILDING (fresh dept-stock-lead: S7 Wastage, S8 Recipes, S9 Receiving; then qa-auditor + accounting lead
   + final-review (Fable) after Opus passes). B1 SHIPPED Liwonde 53739ed / Rosalyn's 6bb6326 (reviews: accounting
   PASS; qa-auditor 2 blockers fixed + re-checked). B1 LATER: budget grid big moves not flagged; cost log drops trailing
