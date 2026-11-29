@@ -261,7 +261,16 @@ Measured 10-17 Nov: about 55 model calls per commit, 97% on Opus, department-lea
   dates / over-delivery notes / wastage date not in the review list. Test-harness LATER: pos_kds_stock_accounting
   cleanup leaves 1 stock_adjustments + 1 stock_batch_deductions row (a deleted test order's deduction; removed by id
   2026-11-29, Liwonde clean: yes).
-- IN PROGRESS: owner decision 2026-11-29 (one patch, B2's dept-stock-lead + qa-auditor + accounting lead):
+- Owner 2026-11-30 (FEATURE): "fix the later items too and also spreadsheet for crate prices and stock reports and
+  be able to sort by column; stock reports adjustments show qty in its smaller unit (glass, shots); make the Net
+  quantity change card easy to make sense of". Round 2 plan: (a) BUILDING, fresh dept-stock-lead: Fix crate prices
+  grid (stock-cost-fix.php, money: review list + log, all-or-none) + Stock reports read-only sortable grids + small
+  units on report quantities + plain-words Net quantity change card (figures unchanged). (b) NEXT, after the patch
+  below ships: one dept-stock-lead fixes ALL Sheet view LATER items (Bundle A, B1, sort, B2 lists in this block +
+  pos_kds_stock_accounting cleanup leftover). Each: qa-auditor + accounting lead (money), then ship + port.
+- (b) LATER round now BUILDING (B2's dept-stock-lead, 21 items incl. engine A-LATER, B1, sort, B2 Fable LATER, recipe
+  qa LATER: delete_recipe log, duplicate ingredient lines, unit in log, half-cent rounding; pos_kds cleanup).
+- SHIPPED 2026-11-30 Liwonde 48027ca / Rosalyn's 384767b (qa-auditor PASS, accounting PASS): owner decision 2026-11-29:
   (1) recipe amount changes are logged in Staff activity "Price & value changes" from BOTH the grid and List view
   save_recipe (per dish + ingredient, old -> new, lines added/removed shown as none -> x / x -> removed, same
   transaction); (2) the Wastage review window shows the estimated cost of each line and the total.
