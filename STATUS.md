@@ -268,6 +268,10 @@ Measured 10-17 Nov: about 55 model calls per commit, 97% on Opus, department-lea
   units on report quantities + plain-words Net quantity change card (figures unchanged). (b) NEXT, after the patch
   below ships: one dept-stock-lead fixes ALL Sheet view LATER items (Bundle A, B1, sort, B2 lists in this block +
   pos_kds_stock_accounting cleanup leftover). Each: qa-auditor + accounting lead (money), then ship + port.
+- (a) SHIPPED 2026-11-30 Liwonde 303693d / Rosalyn's 53eacb1 (qa-auditor PASS after one fix round, accounting PASS):
+  Fix crate prices grid; Stock reports sortable grids (Grid view = whole range, cap 2,000), small units, plain Net
+  quantity card. LATER: `?view[]=` gives a PHP warning; crate review list shows only the new unit price (batch/PO
+  effects only in Preview); stale confirmBypass if requestSubmit is blocked; "1 units" for a blank unit.
 - (b) LATER round PARKED (owner 2026-11-30: "Leave the small fixes for later, we are worried about token usage").
   Builder stopped mid-round (it had reached item 21, pos_kds cleanup), UNREVIEWED. Its partial diff of 33 files is saved
   in `.claude/LATER_ROUND_PARTIAL.patch` (applies to 48027ca with `git apply`) and the files were reset to HEAD.
