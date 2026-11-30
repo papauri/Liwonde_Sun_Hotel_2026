@@ -268,8 +268,12 @@ Measured 10-17 Nov: about 55 model calls per commit, 97% on Opus, department-lea
   units on report quantities + plain-words Net quantity change card (figures unchanged). (b) NEXT, after the patch
   below ships: one dept-stock-lead fixes ALL Sheet view LATER items (Bundle A, B1, sort, B2 lists in this block +
   pos_kds_stock_accounting cleanup leftover). Each: qa-auditor + accounting lead (money), then ship + port.
-- (b) LATER round now BUILDING (B2's dept-stock-lead, 21 items incl. engine A-LATER, B1, sort, B2 Fable LATER, recipe
-  qa LATER: delete_recipe log, duplicate ingredient lines, unit in log, half-cent rounding; pos_kds cleanup).
+- (b) LATER round PARKED (owner 2026-11-30: "Leave the small fixes for later, we are worried about token usage").
+  Builder stopped mid-round (it had reached item 21, pos_kds cleanup), UNREVIEWED. Its partial diff of 33 files is saved
+  in `.claude/LATER_ROUND_PARTIAL.patch` (applies to 48027ca with `git apply`) and the files were reset to HEAD.
+  The 21-item list is in this block above (A, B1, sort, B2 LATERs) + recipe qa LATER (delete_recipe log, duplicate
+  ingredient lines, unit in log, half-cent rounding) + pos_kds cleanup. Item 11 may already have deleted
+  stock_budget_audit rows 1000/1001 on Liwonde (test rows only); check before redoing. Resume only when the owner asks.
 - SHIPPED 2026-11-30 Liwonde 48027ca / Rosalyn's 384767b (qa-auditor PASS, accounting PASS): owner decision 2026-11-29:
   (1) recipe amount changes are logged in Staff activity "Price & value changes" from BOTH the grid and List view
   save_recipe (per dish + ingredient, old -> new, lines added/removed shown as none -> x / x -> removed, same

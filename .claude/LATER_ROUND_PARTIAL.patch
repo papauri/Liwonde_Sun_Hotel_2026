@@ -1,0 +1,1650 @@
+diff --git a/admin/api/presence.php b/admin/api/presence.php
+index b0d7e6a..cf8520a 100644
+--- a/admin/api/presence.php
++++ b/admin/api/presence.php
+@@ -21,8 +21,10 @@
+  *   GET presence.php?editing=edit-booking&id=42[&idle=1]
+  *                               -> the "someone else has this open" warning (never blocks). The key must
+  *                                  be one of rh_presence_edit_pages() (edit-booking, stock-count,
+- *                                  data-import, stock-ingredients, menu-food, menu-drink; the two menu keys
+- *                                  are the whole food (id 1) / drinks (id 2) grid) and id a whole number > 0, else 400.
++ *                                  data-import, stock-ingredients, menu-food, menu-drink, stock-items-grid,
++ *                                  stock-reorder, stock-budget; the two menu keys are the whole food (id 1) /
++ *                                  drinks (id 2) grid, the stock grid keys the whole Stock Items / Reorder grid
++ *                                  (id 1) and the Budget month (id YYYYMM)) and id a whole number > 0, else 400.
+  *                                  Needs permission to open the key's page (403 otherwise, nothing
+  *                                  written). Records the caller's own note (skipped when idle=1) and
+  *                                  returns the OTHER people with the same record open right now.
+diff --git a/admin/css/sheet-grid.css b/admin/css/sheet-grid.css
+index 224e022..3055c93 100644
+--- a/admin/css/sheet-grid.css
++++ b/admin/css/sheet-grid.css
+@@ -416,6 +416,17 @@
+     font-size: 12px;
+     font-weight: 600;
+ }
++/* An extra line under one change (expiry date, over-delivery note) and lines for the whole save (wastage date). */
++.rh-review__detail {
++    flex: 1 1 100%;
++    color: var(--admin-muted, #5f6b7c);
++    font-size: 13px;
++    overflow-wrap: anywhere;
++}
++.rh-review__line {
++    margin: 0 0 8px;
++    font-weight: 600;
++}
+ .rh-review__error {
+     margin: 12px 0 0;
+     padding: 10px 12px;
+diff --git a/admin/includes/presence-lib.php b/admin/includes/presence-lib.php
+index 7fced3a..9e5da0c 100644
+--- a/admin/includes/presence-lib.php
++++ b/admin/includes/presence-lib.php
+@@ -356,6 +356,11 @@ if (!function_exists('rh_presence_can_view')) {
+             // Menu sheet view (SHEET_VIEW_PLAN S3): one record per whole menu grid, id 1 = food, id 2 = drinks.
+             'menu-food' => 'menu-management.php',
+             'menu-drink' => 'menu-management.php',
++            // Stock sheet views (LATER 2026-11-30), the whole grid as one record: Stock Items (id 1; 'stock-ingredients' is
++            // one item in the Edit form, so it cannot stand for the grid), Reorder (id 1), Budget (id = the month, YYYYMM).
++            'stock-items-grid' => 'stock-ingredients.php',
++            'stock-reorder' => 'stock-reorder.php',
++            'stock-budget' => 'stock-budget.php',
+         ];
+     }
+ 
+diff --git a/admin/includes/stock-budget-lib.php b/admin/includes/stock-budget-lib.php
+index fc2a96d..3da0700 100644
+--- a/admin/includes/stock-budget-lib.php
++++ b/admin/includes/stock-budget-lib.php
+@@ -733,7 +733,11 @@ if (!function_exists('rh_sbud_save')) {
+                 $valid[$k] = true; // a suggested line for a category that only has spend as received
+             }
+         }
++        // Every line is checked before anything is saved; the error names EVERY bad line (not just the first), and
++        // the same category twice in one save is refused (never "the last one wins").
+         $new = [];
++        $errors = [];
++        $twice = [];
+         foreach ($input as $row) {
+             $cat = trim((string)($row['category'] ?? ''));
+             if ($cat === '') {
+@@ -741,7 +745,8 @@ if (!function_exists('rh_sbud_save')) {
+             }
+             $isAll = $cat === RH_SBUD_ALL;
+             if (!$isAll && !isset($valid[rh_sbud_cat_key($cat)])) {
+-                return ['ok' => false, 'error' => '"' . mb_substr($cat, 0, 60) . '" is not an ingredient category.', 'changed' => 0];
++                $errors[] = '"' . mb_substr($cat, 0, 60) . '" is not an ingredient category.';
++                continue;
+             }
+             // Use the stored spelling of the category.
+             if (!$isAll) {
+@@ -756,18 +761,35 @@ if (!function_exists('rh_sbud_save')) {
+             $control = ($row['control'] ?? 'warn') === 'approval' ? 'approval' : 'warn';
+             $amount = (float)str_replace(',', '', trim((string)($row['amount'] ?? '0')));
+             $pct = (float)str_replace(',', '', trim((string)($row['target_pct'] ?? '0')));
++            $label = $isAll ? 'whole stock' : $cat;
++            $key = rh_sbud_cat_key($cat);
++            if (array_key_exists($key, $new) || isset($twice[$key])) {
++                if (!isset($twice[$key])) {
++                    $errors[] = 'The budget for ' . $label . ' is given more than once. Keep one line per category.';
++                }
++                $twice[$key] = true;
++                unset($new[$key]);
++                continue;
++            }
+             if ($mode === 'fixed') {
+                 if ($amount < 0 || $amount > 999999999) {
+-                    return ['ok' => false, 'error' => 'The budget for ' . ($isAll ? 'whole stock' : $cat) . ' must be between 0 and 999,999,999.', 'changed' => 0];
++                    $errors[] = 'The budget for ' . $label . ' must be between 0 and 999,999,999.';
++                    $new[$key] = null; // seen (a second line for it is still reported as a duplicate)
++                    continue;
+                 }
+                 $pct = 0.0;
+             } else {
+                 if ($pct <= 0 || $pct > 100) {
+-                    return ['ok' => false, 'error' => 'The target % for ' . ($isAll ? 'whole stock' : $cat) . ' must be above 0 and at most 100.', 'changed' => 0];
++                    $errors[] = 'The target % for ' . $label . ' must be above 0 and at most 100.';
++                    $new[$key] = null;
++                    continue;
+                 }
+                 $amount = 0.0;
+             }
+-            $new[rh_sbud_cat_key($cat)] = ['category' => $cat, 'mode' => $mode, 'amount' => round($amount, 2), 'target_pct' => round($pct, 2), 'control' => $control];
++            $new[$key] = ['category' => $cat, 'mode' => $mode, 'amount' => round($amount, 2), 'target_pct' => round($pct, 2), 'control' => $control];
++        }
++        if ($errors) {
++            return ['ok' => false, 'error' => implode(' ', $errors), 'changed' => 0];
+         }
+ 
+         $own = !$pdo->inTransaction();
+diff --git a/admin/includes/value-change-log.php b/admin/includes/value-change-log.php
+index 04da483..5c79a97 100644
+--- a/admin/includes/value-change-log.php
++++ b/admin/includes/value-change-log.php
+@@ -104,13 +104,39 @@ if (!function_exists('rh_value_log_details')) {
+         return $text; // blank, or not a number: compared as trimmed text
+     }
+ 
++    /**
++     * One compared value as written to the log. $show (optional, from the change):
++     *   'decimals' => 0..10  a 'number' is padded to that many decimals, the same dp for old and new ("0.013" at 4 ->
++     *                        "0.0130"); a value with more decimals keeps them all (never rounded away).
++     *   'unit'     => 'L'    added after a number ("0.25 L"); never after blank or a word ("removed", "none").
++     */
++    function rh_value_log_show(string $v, string $kind, array $show): string
++    {
++        if ($kind !== 'number' || rh_value_log_number_string($v) === null) {
++            return $v;
++        }
++        $d = $show['decimals'] ?? null;
++        if (is_int($d) && $d >= 0 && $d <= 10) {
++            [$int, $dec] = array_pad(explode('.', $v, 2), 2, '');
++            if (strlen($dec) < $d) {
++                $dec = str_pad($dec, $d, '0');
++            }
++            $v = $int . ($dec !== '' ? '.' . $dec : '');
++        }
++        $unit = is_string($show['unit'] ?? null) ? trim(str_replace([';', '='], ' ', $show['unit'])) : '';
++        if ($unit !== '') {
++            $v .= ' ' . rh_settings_log_clip($unit, 20);
++        }
++        return $v;
++    }
++
+     /**
+      * The details text for one change, or null when nothing should be recorded: no real change (trimmed text equal;
+      * money / numbers equal as numbers, "8500" = "8500.00"), a bad page name, an unknown kind or a negative id.
+      * In item, field and old the next separator ("; field=", "; kind=", "; new=") becomes ", field=" and so on, so the
+      * read-back split is exact; any other ';' and '=' are kept as they are.
+      */
+-    function rh_value_log_details(string $page, string $item, int $itemId, string $field, $old, $new, string $kind): ?string
++    function rh_value_log_details(string $page, string $item, int $itemId, string $field, $old, $new, string $kind, array $show = []): ?string
+     {
+         if (!rh_value_log_valid_page($page) || !isset(rh_value_log_kinds()[$kind]) || $itemId < 0) {
+             return null;
+@@ -120,6 +146,8 @@ if (!function_exists('rh_value_log_details')) {
+         if ($o === $n) {
+             return null; // compared in full, before clipping
+         }
++        $o = rh_value_log_show($o, $kind, $show);
++        $n = rh_value_log_show($n, $kind, $show);
+         $item = rh_settings_log_clip($item, 120);
+         if ($item === '') {
+             $item = 'Item #' . $itemId;
+@@ -168,7 +196,8 @@ if (!function_exists('rh_value_log_details')) {
+     /* ── database (caller's $pdo, never throws, never opens a transaction) ── */
+ 
+     /**
+-     * Record value changes. Each change: ['page', 'item', 'id', 'field', 'old', 'new', 'kind'].
++     * Record value changes. Each change: ['page', 'item', 'id', 'field', 'old', 'new', 'kind'], optional 'decimals'
++     * (int: a number is shown at that dp, old and new alike) and 'unit' (shown after a number), see rh_value_log_show().
+      * $who: id, username, ip (else the session's admin_user_id / admin_username and REMOTE_ADDR).
+      * $sink: tests only, receives each row [user_id, username, action, details, ip, created_at] instead of the database.
+      * Returns ['written' => n, 'same' => n (no real change), 'failed' => n (bad change, no database, a write error)].
+@@ -198,7 +227,8 @@ if (!function_exists('rh_value_log_details')) {
+                         throw new InvalidArgumentException('bad page, kind or id (page "' . substr($page, 0, 80) . '", kind "' . substr($kind, 0, 20) . '")');
+                     }
+                     $details = rh_value_log_details($page, is_scalar($c['item'] ?? null) ? (string)$c['item'] : '', (int)$id,
+-                        is_scalar($c['field'] ?? null) ? (string)$c['field'] : '', $c['old'] ?? null, $c['new'] ?? null, $kind);
++                        is_scalar($c['field'] ?? null) ? (string)$c['field'] : '', $c['old'] ?? null, $c['new'] ?? null, $kind,
++                        ['decimals' => $c['decimals'] ?? null, 'unit' => $c['unit'] ?? null]);
+                     if ($details === null) {
+                         $counts['same']++;
+                         continue;
+diff --git a/admin/js/edit-presence.js b/admin/js/edit-presence.js
+index 8cea74d..0801695 100644
+--- a/admin/js/edit-presence.js
++++ b/admin/js/edit-presence.js
+@@ -5,7 +5,9 @@
+  *       <strong class="cb-presence__title">Also open right now</strong>
+  *       <ul class="cb-presence__list"></ul>
+  *   </div>
+- * Keys: edit-booking, stock-count, data-import, stock-ingredients. data-id="0" = nothing open yet (box stays hidden).
++ * Keys: edit-booking, stock-count, data-import, stock-ingredients, menu-food, menu-drink, stock-items-grid, stock-reorder,
++ * stock-budget. data-id="0" = nothing open yet (box stays hidden). Only the FIRST [data-edit-presence] box is followed: a
++ * page with two (a grid's toolbar box and a form's box) keeps only one marked at a time and calls refresh() on a switch.
+  *
+  * Polls every 30 s while the tab is visible; after 3 minutes without input it asks with idle=1 (reads the
+  * list but stops saying "I am here", so an abandoned tab ages out on the server). Names are written with
+diff --git a/admin/js/po-receive-grid.js b/admin/js/po-receive-grid.js
+index 7dee808..113bff4 100644
+--- a/admin/js/po-receive-grid.js
++++ b/admin/js/po-receive-grid.js
+@@ -6,8 +6,9 @@
+  * The grid never posts. Its "Receive now", "Price on invoice", "Over-delivery note" and "Expiry" cells are written into
+  * the page's own receive inputs (found by order line id, never by row position), and "Receive stock" sends the form to
+  * the existing receive (same checks, one transaction: every line or none). At 768px and wider, in Grid view and in List
+- * view, "Receive stock" first shows the review list: every quantity being received and every invoice price that differs
+- * from the order; only its Save sends the form. Phones keep the old "Receive the entered quantities?" question.
++ * view, "Receive stock" first shows the review list: every quantity being received (with its expiry date and
++ * over-delivery note) and every invoice price the save will log as different from the order (the save's own rounding);
++ * only its Save sends the form. Phones keep the old "Receive the entered quantities?" question.
+  * Ordered, received, outstanding and the order price are shown only. If anything here fails, the form works as before.
+  */
+ (function () {
+@@ -31,6 +32,18 @@
+     }
+     function num(v) { return blank(v) ? null : Number(String(v).replace(/,/g, '')); }
+     function round(x, d) { var f = Math.pow(10, d); return Math.round(x * f) / f; }
++    /* PHP's round() (half away from zero, as the save rounds), from the shared engine; plain rounding if it is missing. */
++    function phpRound(x, d) {
++        var L = window.RhSheetGrid && window.RhSheetGrid.logic;
++        return L && typeof L.phpRound === 'function' ? L.phpRound(x, d) : round(x, d);
++    }
++    /* True when the save will log this invoice price as different from the order: the same rule as the save
++       (purchase-orders.php): per unit = round(price / pack size, 4) for a pack price, round(price, 4) otherwise, then
++       both written at 4 decimals the way PHP's number_format does. */
++    function priceDiffers(c, cp, unitCost) {
++        var perUnit = phpRound(cp > 0 ? c / cp : c, C_DEC);
++        return phpRound(perUnit, C_DEC).toFixed(C_DEC) !== phpRound(Number(unitCost), C_DEC).toFixed(C_DEC);
++    }
+ 
+     function readData() {
+         var node = byId('rcGridData');
+@@ -174,12 +187,16 @@
+             var outIn = qp > 0 ? Number(r.out) / qp : Number(r.out);
+             var units = qp > 0 ? q * qp : q;
+             var over = units > Number(r.out) + 0.0001;
++            var extra = [];
++            var ev = f.e ? String(f.e.value || '').trim() : '';
++            var nv = f.n ? String(f.n.value || '').trim() : '';
++            if (ev !== '') extra.push('Expiry ' + ev);
++            if (nv !== '') extra.push('Over-delivery note: ' + nv);
+             out.push({ item: r.name, field: 'Receive now (' + measure(r, qp) + ')' + (over ? ', more than outstanding' : ''),
+-                old: norm(outIn, Q_DEC) || '0', new: norm(q, Q_DEC), kind: 'number', decimals: Q_DEC });
++                old: norm(outIn, Q_DEC) || '0', new: norm(q, Q_DEC), kind: 'number', decimals: Q_DEC, note: extra.join('; ') });
+             var c = f.c ? num(f.c.value) : null;
+             if (c === null || !isFinite(c)) return;
+-            var perUnit = cp > 0 ? round(c / cp, C_DEC) : round(c, C_DEC);
+-            if (perUnit.toFixed(C_DEC) === Number(r.unit_cost).toFixed(C_DEC)) return;
++            if (!priceDiffers(c, cp, r.unit_cost)) return;
+             var orderIn = cp > 0 ? Number(r.unit_cost) * cp : Number(r.unit_cost);
+             out.push({ item: r.name, field: 'Price per ' + measureOne(r, cp) + ' on invoice',
+                 old: norm(orderIn, C_DEC), new: norm(c, C_DEC), kind: 'number', price: true, decimals: C_DEC });
+@@ -193,7 +210,9 @@
+         state.note.hidden = !text;
+     }
+ 
++    /* List view for now (to show the browser's own message on an input): never stored as this device's choice. */
+     function toList() {
++        if (state && state.sw && typeof state.sw.show === 'function') { state.sw.show('list'); return; }
+         var b = state && state.sw && state.sw.el.querySelector ? state.sw.el.querySelector('[data-view="list"]') : null;
+         if (b) b.click();
+     }
+diff --git a/admin/js/sheet-grid.js b/admin/js/sheet-grid.js
+index 68b665a..1c974cb 100644
+--- a/admin/js/sheet-grid.js
++++ b/admin/js/sheet-grid.js
+@@ -32,7 +32,11 @@
+  *     opts.readOnly  whole grid read-only (grey)
+  *     opts.computed(cells) -> {key: value}  values for read-only computed columns, worked out again after each edit
+  *     opts.onSave(changes) -> Promise   changes = [{id, key, old, new, item, field, kind}] (item / field = row and
+- *                     column labels, kind 'money' | 'number' | 'text' for the review list). Resolves true (or
++ *                     column labels, kind 'money' | 'number' | 'text' for the review list). For number and money
++ *                     columns old and new are both plain decimal text at the column's decimals ("0.0130" at step
++ *                     0.0001, "12.50" for money; extra stored decimals kept), blank = null (saveChanges). Text, select
++ *                     and yes/no values come as they are. A column filled by opts.computed is read-only (marked
++ *                     again after every setRows and edit). Resolves true (or
+  *                     anything but false) = saved: the marks go. Resolves false or rejects = not saved: every change
+  *                     stays marked. Editing is blocked while it is pending.
+  *     opts.pageSizes [10, 25, 50, 'All'] (default page size 10, RULES.md)
+@@ -40,9 +44,10 @@
+  *   getChanges()   every cell whose value differs from the value it had when the rows were set (or last saved)
+  *   clearChanges() the current values become the new starting values; marks and the undo history go
+  *   RhSheetGrid.wanted()  true at a viewport of 768px or wider (phones keep the page's own list)
+- *   RhSheetGrid.viewSwitch(storageKey, {onGrid, onList}) -> {el, mode(), destroy()}  a "Grid view / List view"
+- *                     switch; the choice is kept in localStorage (grid by default) and calls onGrid / onList.
+- *                     Below 768px it calls onList and stays hidden.
++ *   RhSheetGrid.viewSwitch(storageKey, {onGrid, onList}) -> {el, mode(), show(view), destroy()}  a "Grid view /
++ *                     List view" switch; the choice is kept in localStorage (grid by default) and calls onGrid / onList.
++ *                     Below 768px it calls onList and stays hidden. show('list' | 'grid') switches for now WITHOUT
++ *                     storing it (e.g. to point at a field in the list); show(null) or a click on the switch ends it.
+  *
+  * Gestures (same as the room grids): click, drag a rectangle, Shift+click range, Ctrl/Cmd+click adds a cell, Esc
+  * clears, arrows move (Shift+arrows extend). Type to replace, F2 / double-click edits in place, Enter saves the cell
+@@ -116,20 +121,62 @@
+         return p[1] ? p[1].length : 0;
+     }
+ 
++    /** |x| as plain decimal text: no exponent, no float noise (15 significant digits), trailing zeros dropped, no
++        cap on the decimals (0.00000001 stays 0.00000001; 0.1 + 0.2 shows 0.3). */
++    function exactText(x) {
++        var s = String(Number(Math.abs(x).toPrecision(15)));
++        var m = s.match(/^(\d)(?:\.(\d+))?e([+-])(\d+)$/i);
++        if (m) {
++            var digits = m[1] + (m[2] || ''), e = Number(m[4]);
++            if (m[3] === '-') s = '0.' + new Array(e).join('0') + digits;
++            else s = digits + new Array(Math.max(0, e - (digits.length - 1)) + 1).join('0');
++        }
++        if (s.indexOf('.') >= 0) s = s.replace(/0+$/, '').replace(/\.$/, '');
++        return s;
++    }
++
++    /** A number as plain text: every decimal it really has (no 6-digit cap), nothing hidden. */
+     function plainNumber(v) {
+         var x = Number(v);
+         if (!isFinite(x)) return String(v);
+-        var s = Math.abs(x).toFixed(6).replace(/0+$/, '').replace(/\.$/, '');
++        var s = exactText(x);
+         if (s === '0') return '0';
+         return (x < 0 ? '-' : '') + s;
+     }
+ 
++    /** Rounds like PHP round(): half away from zero, after first cleaning float noise at 15 significant digits
++        (1.005 -> 1.01 and 2.675 -> 2.68, where Math.round(x * 100) / 100 gives 1 and 2.67). */
++    function phpRound(v, d) {
++        var x = Number(v);
++        d = d || 0;
++        if (!isFinite(x)) return x;
++        var f = Math.pow(10, d);
++        var y = Number((Math.abs(x) * f).toPrecision(15));
++        var r = Math.round(y) / f;
++        return x < 0 && r !== 0 ? -r : r;
++    }
++
++    /** A number as text at exactly the column's decimals (padded: 0.013 at 4 -> "0.0130"). A value that has more
++        decimals than that keeps them all: an old stored figure is never rounded away. dec null = plainNumber. */
++    function fixedNumber(v, dec, minDec) {
++        var x = Number(v);
++        if (!isFinite(x)) return String(v);
++        var s = exactText(x);
++        var p = s.split('.');
++        var frac = p[1] || '';
++        var want = dec === null || dec === undefined ? 0 : dec;
++        if (minDec && minDec > want) want = minDec;
++        while (frac.length < want) frac += '0';
++        var out = p[0] + (frac ? '.' + frac : '');
++        return (x < 0 && /[1-9]/.test(out) ? '-' : '') + out;
++    }
++
+     /** Money for display: thousands commas, at least 2 decimals, extra decimals kept (an old cost of 0.0125 stays
+         0.0125, never hidden). Fixed rules, no locale. */
+     function formatMoney(v) {
+         var x = Number(v);
+         if (v === null || v === undefined || v === '' || !isFinite(x)) return v === null || v === undefined ? '' : String(v);
+-        var s = Math.abs(x).toFixed(6).replace(/0+$/, '');
++        var s = exactText(x);
+         var p = s.split('.');
+         var frac = p[1] || '';
+         while (frac.length < 2) frac += '0';
+@@ -354,6 +401,31 @@
+         return out;
+     }
+ 
++    /** One saved value as onSave gets it. Number and money cells: plain decimal text at the column's decimals (number:
++        its step, padded, "0.0130" at 0.0001; money: at least 2), extra stored decimals kept; blank = null. Text,
++        select and yes/no values are passed as they are. */
++    function saveValue(v, col) {
++        col = col || {};
++        if (v === null || v === undefined || v === '') return null;
++        if (col.type !== 'number' && col.type !== 'money') return v;
++        var x = typeof v === 'number' ? v : Number(String(v).replace(/[\s,]/g, ''));
++        if (!isFinite(x)) return String(v);
++        return col.type === 'money' ? fixedNumber(x, null, 2) : fixedNumber(x, stepDecimals(col.step));
++    }
++
++    /** The changes handed to onSave: old and new both through saveValue, so the page compares like with like. */
++    function saveChanges(changes, columns) {
++        var byKey = {};
++        (columns || []).forEach(function (c) { byKey[c.key] = c; });
++        return changes.map(function (ch) {
++            var out = {};
++            Object.keys(ch).forEach(function (k) { out[k] = ch[k]; });
++            out.old = saveValue(ch.old, byKey[ch.key]);
++            out.new = saveValue(ch.new, byKey[ch.key]);
++            return out;
++        });
++    }
++
+     /** "3 cells not pasted: Row 'Gin' Counted: '8,5' is not a clear number; ..." (first `limit` listed). */
+     function skippedMessage(skipped, verb, limit) {
+         var n = skipped.length;
+@@ -502,7 +574,8 @@
+     var logic = {
+         isBlank: isBlank, parseClipboard: parseClipboard, toTSV: toTSV, stepDecimals: stepDecimals,
+         parseNumber: parseNumber, parseCell: parseCell, formatValue: formatValue, formatMoney: formatMoney,
+-        plainNumber: plainNumber, sameValue: sameValue, cellReadOnly: cellReadOnly, customEditor: customEditor, planPaste: planPaste,
++        plainNumber: plainNumber, exactText: exactText, fixedNumber: fixedNumber, phpRound: phpRound,
++        saveValue: saveValue, saveChanges: saveChanges, sameValue: sameValue, cellReadOnly: cellReadOnly, customEditor: customEditor, planPaste: planPaste,
+         planFill: planFill, planClear: planClear, applyBatch: applyBatch, createHistory: createHistory,
+         diffChanges: diffChanges, skippedMessage: skippedMessage, normRect: normRect, rectCells: rectCells,
+         filterRows: filterRows, pageSlice: pageSlice, nextSort: nextSort, naturalCompare: naturalCompare,
+@@ -1011,6 +1084,7 @@
+                 touched[String(ch.id)] = row;
+             });
+             Object.keys(touched).forEach(function (k) { runComputed(touched[k]); touched[k].label = rowLabel(touched[k]); });
++            markComputedCols(); // a column first worked out by this edit is read-only from now on too
+             if (record) history.push(batch);
+             render();
+         }
+@@ -1399,7 +1473,7 @@
+         bSave.addEventListener('click', function () {
+             if (st.saving || st.readOnly) return;
+             if (st.editing && !commitEdit(false)) return;
+-            var changes = api.getChanges();
++            var changes = saveChanges(api.getChanges(), st.columns);
+             if (!changes.length) return;
+             st.saving = true;
+             updateButtons();
+@@ -1520,13 +1594,14 @@
+         wrap.appendChild(bg);
+         wrap.appendChild(bl);
+         var current = null;
++        var temp = null; // a switch for now (show()), never stored
+         function read() {
+             try { return window.localStorage.getItem(storageKey) === 'list' ? 'list' : 'grid'; } catch (e) { return 'grid'; }
+         }
+-        function write(v) { try { window.localStorage.setItem(storageKey, v); } catch (e) { /* private mode: not kept */ } }
++        function write(v) { temp = null; try { window.localStorage.setItem(storageKey, v); } catch (e) { /* private mode: not kept */ } }
+         function apply() {
+             var wide = wanted();
+-            var mode = wide ? read() : 'list';
++            var mode = wide ? (temp || read()) : 'list';
+             wrap.hidden = !wide;
+             bg.setAttribute('aria-pressed', mode === 'grid' ? 'true' : 'false');
+             bl.setAttribute('aria-pressed', mode === 'list' ? 'true' : 'false');
+@@ -1547,6 +1622,7 @@
+         return {
+             el: wrap,
+             mode: function () { return current; },
++            show: function (view) { temp = view === 'list' || view === 'grid' ? view : null; apply(); },
+             destroy: function () {
+                 if (mq) {
+                     if (mq.removeEventListener) mq.removeEventListener('change', apply);
+@@ -1557,5 +1633,22 @@
+         };
+     }
+ 
+-    window.RhSheetGrid = { create: create, wanted: wanted, viewSwitch: viewSwitch, logic: logic, amountOf: amountOf };
++    /* The "Also open right now" box (js/edit-presence.js) for a grid's toolbar: key one of api/presence.php's editing keys,
++       id the record (> 0). Hidden until someone else has it open; the page adds it to grid.toolbar and calls
++       RHEditPresence.refresh(). Warning only. */
++    function presenceBox(key, id) {
++        var box = el('div', 'cb-presence rh-sheet__presence');
++        box.setAttribute('data-edit-presence', '');
++        box.setAttribute('data-key', String(key));
++        box.setAttribute('data-id', String(parseInt(id, 10) || 0));
++        box.setAttribute('data-endpoint', 'api/presence.php');
++        box.setAttribute('role', 'status');
++        box.setAttribute('aria-live', 'polite');
++        box.hidden = true;
++        box.appendChild(el('strong', 'cb-presence__title', 'Also open right now'));
++        box.appendChild(el('ul', 'cb-presence__list'));
++        return box;
++    }
++
++    window.RhSheetGrid = { create: create, wanted: wanted, viewSwitch: viewSwitch, logic: logic, amountOf: amountOf, presenceBox: presenceBox };
+ })();
+diff --git a/admin/js/sheet-review.js b/admin/js/sheet-review.js
+index ed4ae25..dcd1307 100644
+--- a/admin/js/sheet-review.js
++++ b/admin/js/sheet-review.js
+@@ -2,9 +2,13 @@
+  * RhSheetReview: the shared "check your changes" list shown before a grid saves (owner FEATURE 2026-11-26,
+  * .claude/SHEET_VIEW_PLAN.md Bundle A; used by every money column in the stock and menu grids).
+  *
+- *   RhSheetReview.open({title, changes: [{item, field, old, new, kind: 'money'|'number'|'text', price, decimals}], onConfirm, onCancel})
++ *   RhSheetReview.open({title, changes: [{item, field, old, new, kind: 'money'|'number'|'text', price, check, decimals, note}],
++ *                       lines: [text], onConfirm, onCancel})
+  *     price: true marks a 'number' change as a price too (a cost kept to 4 decimals: counted, sorted and checked
+- *     like money). decimals: show the values with exactly that many decimals (0.0125 -> 0.0130 at 4).
++ *     like money). check: true gives a non-price amount (a budget) the same 50% / from-or-to-0 check, marked
++ *     "Check this amount". decimals: show the values with at least that many decimals (0.013 -> 0.0130 at 4; more
++ *     decimals than that are kept, never rounded away). note: a short extra line under the change (an expiry date,
++ *     an over-delivery note). lines: extra lines at the top for the whole save (e.g. the wastage date).
+  *     Lists every change, money first ("Chicken curry  Price  8,500.00 -> 9,000.00"), a count line ("12 changes,
+  *     5 prices") and marks "Check this price" on a money change that moves by more than half either way, or from or
+  *     to 0 / blank. Nothing is saved from here except through the Save button: onConfirm() may return a Promise; the
+@@ -26,9 +30,10 @@
+     /** A price: kind 'money', or any change marked price: true. */
+     function isPrice(ch) { return !!ch && (ch.kind === 'money' || ch.price === true); }
+ 
+-    /** True for a price change worth a second look: from or to 0 (blank = 0), or a move of more than 50% either way. */
++    /** True for a price change (or a change marked check: true, e.g. a budget amount) worth a second look: from or
++        to 0 (blank = 0), or a move of more than 50% either way. */
+     function flag(ch) {
+-        if (!isPrice(ch)) return false;
++        if (!isPrice(ch) && !(ch && ch.check === true)) return false;
+         var a = num(ch.old), b = num(ch.new);
+         if (isNaN(a) || isNaN(b)) return true;
+         if (a === b) return false;
+@@ -38,6 +43,20 @@
+ 
+     function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+ 
++    /** The words on a flagged change: "Check this price", or "Check this amount" for a non-price (check: true). */
++    function flagLabel(ch) { return isPrice(ch) ? 'Check this price' : 'Check this amount'; }
++
++    /** " 2 prices to check." / " 1 amount to check." / " 1 price and 2 amounts to check." ('' when none). */
++    function checkLine(changes) {
++        var p = 0, a = 0;
++        changes.forEach(function (c) { if (flag(c)) { if (isPrice(c)) p++; else a++; } });
++        if (!p && !a) return '';
++        var parts = [];
++        if (p) parts.push(plural(p, 'price', 'prices'));
++        if (a) parts.push(plural(a, 'amount', 'amounts'));
++        return ' ' + parts.join(' and ') + ' to check.';
++    }
++
+     /** "12 changes, 5 prices" (prices = money changes and changes marked price); "3 changes" when no price changed. */
+     function summary(changes) {
+         var n = changes.length, m = 0;
+@@ -52,10 +71,23 @@
+         return money.concat(rest);
+     }
+ 
++    /** |x| as plain decimal text, no exponent, no float noise, no decimal cap (the same as sheet-grid.js exactText). */
++    function exactText(x) {
++        var s = String(Number(Math.abs(x).toPrecision(15)));
++        var m = s.match(/^(\d)(?:\.(\d+))?e([+-])(\d+)$/i);
++        if (m) {
++            var digits = m[1] + (m[2] || ''), e = Number(m[4]);
++            if (m[3] === '-') s = '0.' + new Array(e).join('0') + digits;
++            else s = digits + new Array(Math.max(0, e - (digits.length - 1)) + 1).join('0');
++        }
++        if (s.indexOf('.') >= 0) s = s.replace(/0+$/, '').replace(/\.$/, '');
++        return s;
++    }
++
+     function formatMoney(v) {
+         var x = Number(v);
+         if (!isFinite(x)) return String(v);
+-        var s = Math.abs(x).toFixed(6).replace(/0+$/, '');
++        var s = exactText(x);
+         var p = s.split('.');
+         var frac = p[1] || '';
+         while (frac.length < 2) frac += '0';
+@@ -63,22 +95,25 @@
+         var neg = x < 0 && (whole !== '0' || /[1-9]/.test(frac));
+         return (neg ? '-' : '') + whole + '.' + frac;
+     }
++    /** At least d decimals (padded: 0.013 at 4 -> 0.0130); a value with more keeps them all (never rounded away). */
+     function fixedDecimals(v, d) {
+-        var x = Number(v);
++        var x = Number(String(v).replace(/,/g, ''));
+         if (!isFinite(x)) return String(v);
+-        var p = Math.abs(x).toFixed(d).split('.');
++        var p = exactText(x).split('.');
++        var frac = p[1] || '';
++        while (frac.length < d) frac += '0';
+         var whole = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+-        var out = whole + (d > 0 ? '.' + p[1] : '');
++        var out = whole + (frac ? '.' + frac : '');
+         return (x < 0 && /[1-9]/.test(out) ? '-' : '') + out;
+     }
+     function formatValue(v, kind, decimals) {
+         if (v === null || v === undefined || v === '') return '(blank)';
+-        if ((kind === 'money' || kind === 'number') && typeof decimals === 'number' && decimals >= 0 && decimals <= 6) return fixedDecimals(v, Math.floor(decimals));
++        if ((kind === 'money' || kind === 'number') && typeof decimals === 'number' && decimals >= 0 && decimals <= 10) return fixedDecimals(v, Math.floor(decimals));
+         if (kind === 'money') return formatMoney(v);
+         if (kind === 'number') {
+             var x = Number(v);
+             if (!isFinite(x)) return String(v);
+-            var s = Math.abs(x).toFixed(6).replace(/0+$/, '').replace(/\.$/, '');
++            var s = exactText(x);
+             return (x < 0 && s !== '0' ? '-' : '') + s;
+         }
+         if (v === true) return 'Yes';
+@@ -86,7 +121,7 @@
+         return String(v);
+     }
+ 
+-    var logic = { flag: flag, isPrice: isPrice, summary: summary, sortChanges: sortChanges, formatValue: formatValue };
++    var logic = { flag: flag, isPrice: isPrice, flagLabel: flagLabel, checkLine: checkLine, summary: summary, sortChanges: sortChanges, formatValue: formatValue };
+     if (typeof module === 'object' && module && module.exports) module.exports = logic;
+     if (typeof window === 'undefined' || !window.document || window.RhSheetReview) return;
+ 
+@@ -140,10 +175,11 @@
+         var body = el('div', 'modal__body');
+         var count = el('p', 'rh-review__count', summary(list) + '.');
+         count.id = id + '-count';
+-        var flagged = list.filter(flag).length;
+-        if (flagged) count.appendChild(el('span', 'rh-review__count-check', ' ' + plural(flagged, 'price', 'prices') + ' to check.'));
++        var checks = checkLine(list);
++        if (checks) count.appendChild(el('span', 'rh-review__count-check', checks));
+         body.appendChild(count);
+         body.appendChild(el('p', 'rh-review__note', 'Nothing is saved until you press Save.'));
++        (opts.lines || []).forEach(function (t) { if (t) body.appendChild(el('p', 'rh-review__line', t)); });
+         var ul = el('ul', 'rh-review__list');
+         list.forEach(function (c) {
+             var li = el('li', 'rh-review__item' + (isPrice(c) ? ' is-money' : ''));
+@@ -157,8 +193,9 @@
+             li.appendChild(vals);
+             if (flag(c)) {
+                 li.classList.add('is-flagged');
+-                li.appendChild(el('span', 'rh-review__flag', 'Check this price'));
++                li.appendChild(el('span', 'rh-review__flag', flagLabel(c)));
+             }
++            if (c.note) li.appendChild(el('span', 'rh-review__detail', c.note));
+             ul.appendChild(li);
+         });
+         body.appendChild(ul);
+diff --git a/admin/js/stock-budget-grid.js b/admin/js/stock-budget-grid.js
+index 957e478..a7b27d5 100644
+--- a/admin/js/stock-budget-grid.js
++++ b/admin/js/stock-budget-grid.js
+@@ -116,9 +116,11 @@
+             }
+             if (o.mode !== n.mode) review.push({ item: name, field: 'Budget by', old: MODE_LABEL[o.mode] || o.mode, new: MODE_LABEL[n.mode] || n.mode, kind: 'text' });
+             if (o.value !== n.value) {
+-                // 'number' to 2 decimals prints like money but is not a price ("Check this price" is for item prices).
++                // 'number' to 2 decimals prints like money but is not a price. A move of more than half on the same kind of
++                // line (amount to amount, % to %) is flagged "Check this amount", as a big price move is.
+                 review.push({ item: name, field: n.mode === 'target_pct' ? '% of sales' : (n.mode === 'fixed' ? 'Amount' : 'Amount or %'),
+-                    old: o.value, new: n.value, kind: 'number', decimals: 2 });
++                    old: o.value, new: n.value, kind: 'number', decimals: 2,
++                    check: o.mode !== '' && o.mode === n.mode && o.value !== '' && n.value !== '' });
+             }
+             if (o.control !== n.control) review.push({ item: name, field: 'When over', old: CONTROL_LABEL[o.control] || o.control, new: CONTROL_LABEL[n.control] || n.control, kind: 'text' });
+         });
+@@ -197,8 +199,24 @@
+         state.note = n;
+     }
+ 
++    /* "Also open right now" (js/edit-presence.js, api/presence.php?editing=stock-budget&id=YYYYMM): in the grid's toolbar
++       while the grid shows, gone in List view. A warning only; it never blocks a save. */
++    function presence(on) {
++        var id = parseInt(state.data.presenceId, 10) || 0;
++        if (on && state.grid && id > 0 && window.RhSheetGrid.presenceBox) {
++            if (!state.presenceBox) state.presenceBox = window.RhSheetGrid.presenceBox('stock-budget', id);
++            if (!state.presenceBox.parentNode) state.grid.toolbar.appendChild(state.presenceBox);
++        } else if (state.presenceBox && state.presenceBox.parentNode) {
++            state.presenceBox.parentNode.removeChild(state.presenceBox);
++        }
++        if (window.RHEditPresence && typeof window.RHEditPresence.refresh === 'function') {
++            try { window.RHEditPresence.refresh(); } catch (e) {}
++        }
++    }
++
+     function apply() {
+         var on = state.want && !!state.grid;
++        presence(on);
+         state.host.hidden = !on;
+         var page = state.host.closest('.content');
+         if (page) {
+@@ -233,6 +251,7 @@
+         if (!state) return;
+         var old = state;
+         state = null;
++        try { if (old.presenceBox && old.presenceBox.parentNode) old.presenceBox.parentNode.removeChild(old.presenceBox); } catch (e) {}
+         try { if (old.sw) old.sw.destroy(); } catch (e) {}
+         try { if (old.grid) old.grid.destroy(); } catch (e) {}
+     }
+@@ -253,7 +272,7 @@
+         if (!host || !bar || !window.RhSheetGrid || !window.RhSheetReview) return;
+         var d = readData();
+         if (!d || !d.rows || !d.rows.length) return;
+-        state = { host: host, bar: bar, data: d, grid: null, meta: {}, want: false, failed: false, sw: null, note: null, leaving: false };
++        state = { host: host, bar: bar, data: d, grid: null, meta: {}, want: false, failed: false, sw: null, note: null, leaving: false, presenceBox: null };
+         try {
+             state.sw = window.RhSheetGrid.viewSwitch(VIEW_KEY, {
+                 onGrid: function () { mode(true); },
+diff --git a/admin/js/stock-count-grid.js b/admin/js/stock-count-grid.js
+index 86f4538..a2b55d6 100644
+--- a/admin/js/stock-count-grid.js
++++ b/admin/js/stock-count-grid.js
+@@ -107,22 +107,11 @@
+         return { big: String(big), small: trimZeros((Math.round((smalls - big * n) * 1e6) / 1e6).toFixed(6)) };
+     }
+ 
+-    /* The page sends the measure names in the plural (rh_stock_measure_plural: +"es" after s/x/z/ch/sh, else +"s").
+-       Back to one: the line's unit when it is that word, else the matching stem ("glasses" -> glass, "cases" -> case). */
+-    function pluralOf(w) { return /(s|x|z|ch|sh)$/i.test(w) ? w + 'es' : w + 's'; }
+-    function oneOf(word, unit) {
+-        var w = String(word);
+-        if (!blank(unit) && pluralOf(String(unit)) === w) return String(unit);
+-        var es = w.slice(0, -2);
+-        if (/es$/i.test(w) && /(ss|x|z|ch|sh)$/i.test(es) && pluralOf(es) === w) return es;
+-        var s = w.slice(0, -1);
+-        return /s$/i.test(w) && pluralOf(s) === w ? s : w;
+-    }
+-
+-    /* "shot, 25 per bottle" from the line's count measure (display only), or "–" when it has none. */
+-    function smallUnitText(m, unit) {
+-        if (!m || blank(m.small) || blank(m.big) || blank(m.n)) return '–';
+-        return oneOf(m.small, unit) + ', ' + plain(m.n, 6) + ' per ' + oneOf(m.big, unit);
++    /* "shot, 25 per bottle" from the line's count measure (display only), or "–" when it has none. The page sends the
++       names as saved (measure_small_name / measure_big_name, singular) next to the plural ones used for labels. */
++    function smallUnitText(m) {
++        if (!m || blank(m.measure_small_name) || blank(m.measure_big_name) || blank(m.n)) return '–';
++        return String(m.measure_small_name) + ', ' + plain(m.n, 6) + ' per ' + String(m.measure_big_name);
+     }
+ 
+     function rowsFrom(d) {
+@@ -132,7 +121,7 @@
+             var inp = d.readOnly ? null : inputsFor(form, r.id);
+             var mode = measureMode(inp, r);
+             var cells = {
+-                name: r.name, category: r.category, unit: r.unit, small_unit: smallUnitText(r.m, r.unit),
++                name: r.name, category: r.category, unit: r.unit, small_unit: smallUnitText(r.m),
+                 _id: r.id, _m: r.m || null, _mode: mode, _unit: r.unit, _typed: r.typed || '', _cost: r.cost,
+                 _sys: r.sys === undefined ? null : r.sys, _var: r['var'], _varc: r.var_cost
+             };
+diff --git a/admin/js/stock-items-grid.js b/admin/js/stock-items-grid.js
+index c68f61b..41f0652 100644
+--- a/admin/js/stock-items-grid.js
++++ b/admin/js/stock-items-grid.js
+@@ -199,9 +199,28 @@
+         state.note = n;
+     }
+ 
++    /* "Also open right now" (js/edit-presence.js, api/presence.php?editing=stock-items-grid&id=1, the whole grid): in the
++       grid's toolbar while the grid shows, gone in List view. js/edit-presence.js follows one box only, so the Edit form's
++       own box (key stock-ingredients, one item) is unmarked while the grid shows and marked again in List view. */
++    function presence(on) {
++        var formBox = document.querySelector('.cb-presence[data-key="stock-ingredients"]');
++        if (on && state.grid && window.RhSheetGrid.presenceBox) {
++            if (!state.presenceBox) state.presenceBox = window.RhSheetGrid.presenceBox('stock-items-grid', 1);
++            if (formBox) formBox.removeAttribute('data-edit-presence');
++            if (!state.presenceBox.parentNode) state.grid.toolbar.appendChild(state.presenceBox);
++        } else {
++            if (state.presenceBox && state.presenceBox.parentNode) state.presenceBox.parentNode.removeChild(state.presenceBox);
++            if (formBox) formBox.setAttribute('data-edit-presence', '');
++        }
++        if (window.RHEditPresence && typeof window.RHEditPresence.refresh === 'function') {
++            try { window.RHEditPresence.refresh(); } catch (e) {}
++        }
++    }
++
+     function apply() {
+         var page = state.host.closest('.stock-ingredients-page');
+         var on = state.want && !!state.grid;
++        presence(on);
+         state.host.hidden = !on;
+         if (page) {
+             if (on) page.setAttribute('data-si-grid', '1');
+@@ -234,6 +253,8 @@
+         if (!state) return;
+         var old = state;
+         state = null;
++        try { if (old.presenceBox && old.presenceBox.parentNode) old.presenceBox.parentNode.removeChild(old.presenceBox); } catch (e) {}
++        try { var fb = document.querySelector('.cb-presence[data-key="stock-ingredients"]'); if (fb) fb.setAttribute('data-edit-presence', ''); } catch (e) {}
+         try { if (old.sw) old.sw.destroy(); } catch (e) {}
+         try { if (old.grid) old.grid.destroy(); } catch (e) {}
+     }
+@@ -254,7 +275,7 @@
+         if (!host || !bar || !window.RhSheetGrid || !window.RhSheetReview) return; // no grid: the list as before
+         var d = readData();
+         if (!d || !d.rows || !d.rows.length) return;
+-        state = { host: host, bar: bar, data: d, grid: null, meta: {}, want: false, failed: false, sw: null, note: null, leaving: false };
++        state = { host: host, bar: bar, data: d, grid: null, meta: {}, want: false, failed: false, sw: null, note: null, leaving: false, presenceBox: null };
+         try {
+             state.sw = window.RhSheetGrid.viewSwitch(VIEW_KEY, {
+                 onGrid: function () { mode(true); },
+diff --git a/admin/js/stock-reorder-grid.js b/admin/js/stock-reorder-grid.js
+index 7d47a2d..0f43a51 100644
+--- a/admin/js/stock-reorder-grid.js
++++ b/admin/js/stock-reorder-grid.js
+@@ -162,8 +162,23 @@
+         g.toolbar.appendChild(hint);
+     }
+ 
++    /* "Also open right now" (js/edit-presence.js, api/presence.php?editing=stock-reorder&id=1, the whole grid): in the
++       grid's toolbar while the grid shows, gone in List view. A warning only. */
++    function presence(on) {
++        if (on && state.grid && window.RhSheetGrid.presenceBox) {
++            if (!state.presenceBox) state.presenceBox = window.RhSheetGrid.presenceBox('stock-reorder', 1);
++            if (!state.presenceBox.parentNode) state.grid.toolbar.appendChild(state.presenceBox);
++        } else if (state.presenceBox && state.presenceBox.parentNode) {
++            state.presenceBox.parentNode.removeChild(state.presenceBox);
++        }
++        if (window.RHEditPresence && typeof window.RHEditPresence.refresh === 'function') {
++            try { window.RHEditPresence.refresh(); } catch (e) {}
++        }
++    }
++
+     function apply() {
+         var on = state.want && !!state.grid;
++        presence(on);
+         state.host.hidden = !on;
+         if (state.groups) {
+             if (on) state.groups.setAttribute('data-ro-grid', '1');
+@@ -200,6 +215,7 @@
+         var old = state;
+         state = null;
+         try { document.removeEventListener('submit', onSubmit, true); } catch (e) {}
++        try { if (old.presenceBox && old.presenceBox.parentNode) old.presenceBox.parentNode.removeChild(old.presenceBox); } catch (e) {}
+         try { if (old.sw) old.sw.destroy(); } catch (e) {}
+         try { if (old.grid) old.grid.destroy(); } catch (e) {}
+     }
+@@ -221,7 +237,7 @@
+         var d = readData();
+         if (!d || !d.rows || !d.rows.length) return;
+         state = { host: host, bar: bar, data: d, grid: null, want: false, failed: false, sw: null, leaving: false,
+-            groups: byId('roGroups'), note: byId('roGridNote') };
++            groups: byId('roGroups'), note: byId('roGridNote'), presenceBox: null };
+         document.addEventListener('submit', onSubmit, true);
+         try {
+             state.sw = window.RhSheetGrid.viewSwitch(VIEW_KEY, {
+diff --git a/admin/js/stock-wastage-grid.js b/admin/js/stock-wastage-grid.js
+index 123cb67..e9d4b00 100644
+--- a/admin/js/stock-wastage-grid.js
++++ b/admin/js/stock-wastage-grid.js
+@@ -120,12 +120,19 @@
+     }
+ 
+     /* Estimated cost of each line: amount x the item's current cost per unit (the figure the save first records, before
+-       the stock batches' own cost replaces it), at 2 decimals; total = the sum of the lines as shown. Estimate only. */
++       the stock batches' own cost replaces it), at 2 decimals rounded as PHP rounds (half away from zero, so a half
++       cent goes the same way as the save's figures); total = the sum of the lines as shown. Estimate only. */
++    function phpRound(x, d) {
++        var L = window.RhSheetGrid && window.RhSheetGrid.logic;
++        if (L && typeof L.phpRound === 'function') return L.phpRound(x, d);
++        var f = Math.pow(10, d);
++        return Math.round(x * f) / f;
++    }
+     function estimate(list) {
+         var cents = 0;
+         var per = list.map(function (l) {
+             var c = Number(l.cpu), q = Number(l.q);
+-            var e = isFinite(c) && isFinite(q) ? Math.round(q * c * 100) : 0;
++            var e = isFinite(c) && isFinite(q) ? Math.round(phpRound(q * c, 2) * 100) : 0;
+             cents += e;
+             return e / 100;
+         });
+@@ -196,6 +203,17 @@
+         state.note.hidden = !text;
+     }
+ 
++    /* The browser's own check of every row in the form (and the date) before anything is sent, as the receive grid
++       does. A row it refuses is hidden behind the grid, so List view is shown for now (this device's stored choice is
++       kept) and the browser points at the box. */
++    function formValid() {
++        var form = state && state.form;
++        if (!form || typeof form.checkValidity !== 'function' || form.checkValidity()) return true;
++        toList();
++        if (typeof form.reportValidity === 'function') form.reportValidity();
++        return false;
++    }
++
+     /* "Save wastage" (also Enter in the date box) in Grid view: the grid's lines go into the form, the review list shows
+        them, and only its Save sends the form. List view and phones post the typed rows as before. */
+     function onSaveClick(e) {
+@@ -222,14 +240,19 @@
+             if (window.console) console.error('Wastage grid:', err);
+             return;
+         }
++        if (!formValid()) return; // every written row (and the date) is checked first: hidden rows are never sent unchecked
++        var dateEl = byId('wastage-recorded-date');
++        var dateVal = dateEl ? String(dateEl.value || '').trim() : '';
+         var handle = window.RhSheetReview.open({
+             title: 'Check the wastage before saving',
++            lines: dateVal !== '' ? ['Wastage date: ' + dateVal] : [],
+             changes: list.map(function (l) {
+                 return { item: l.name, field: 'Wasted (' + l.reason + ')', old: '', new: l.q, kind: 'number', decimals: Q_DECIMALS };
+             }),
+             onConfirm: function () {
+                 setTimeout(function () {
+                     if (!state || !btn.isConnected) return;
++                    if (!formValid()) return;
+                     state.bypass = true;
+                     state.leaving = true;
+                     btn.click();
+@@ -273,7 +296,9 @@
+         }
+     }
+ 
++    /* List view for now (a duplicate item, or a box the browser refuses): never stored as this device's choice. */
+     function toList() {
++        if (state && state.sw && typeof state.sw.show === 'function') { state.sw.show('list'); return; }
+         var b = state && state.sw && state.sw.el.querySelector ? state.sw.el.querySelector('[data-view="list"]') : null;
+         if (b) b.click();
+     }
+diff --git a/admin/purchase-orders.php b/admin/purchase-orders.php
+index d435fa4..0619f61 100644
+--- a/admin/purchase-orders.php
++++ b/admin/purchase-orders.php
+@@ -625,7 +625,7 @@ if (!$error && $_SERVER['REQUEST_METHOD'] === 'POST') {
+                             $priceLog[] = ['page' => 'purchase-orders.php', 'item' => (string)($line['description'] ?? ''),
+                                 'id' => (int)($line['ingredient_id'] ?? 0),
+                                 'field' => 'Price per ' . (trim((string)($line['unit'] ?? '')) !== '' ? (string)$line['unit'] : 'unit') . ' on invoice (PO ' . (string)$po['reference'] . ')',
+-                                'old' => $orderPrice4, 'new' => $invoicePrice4, 'kind' => 'number'];
++                                'old' => $orderPrice4, 'new' => $invoicePrice4, 'kind' => 'number', 'decimals' => 4];
+                         }
+                     } else {
+                         $cost = (float)$line['unit_cost'];
+diff --git a/admin/stock-budget.php b/admin/stock-budget.php
+index 9bda815..112599e 100644
+--- a/admin/stock-budget.php
++++ b/admin/stock-budget.php
+@@ -150,6 +150,8 @@ if ($c) {
+     foreach ($c['lines'] as $l) if (empty($l['is_all'])) $sbAdd((string)$l['category'], $l);
+     foreach ($categories as $cat) $sbAdd((string)$cat, null);
+     $sbGridData = ['rows' => $sbGridRows, 'currency' => $currency_symbol, 'month' => $c['info']['label'] ?? $ym,
++        // "Also open right now" (api/presence.php?editing=stock-budget): one record per month, id YYYYMM (a save replaces the month's lines).
++        'presenceId' => (int)str_replace('-', '', substr((string)$ym, 0, 7)),
+         'readOnly' => !$canManage || $isPast || (function_exists('rh_view_only_reason') && rh_view_only_reason() !== ''),
+         'why' => $isPast ? 'Past months are closed.' : (!$canManage ? 'Only people allowed to set stock budgets can change them.' : '')];
+ }
+@@ -616,6 +618,7 @@ $bar = static function (float $budget, float $spent, float $comm, float $monthPc
+     <?php if ($sbGridData): ?>
+     <script src="js/sheet-grid.js?v=<?php echo @filemtime(__DIR__ . '/js/sheet-grid.js'); ?>"></script>
+     <script src="js/sheet-review.js?v=<?php echo @filemtime(__DIR__ . '/js/sheet-review.js'); ?>"></script>
++    <script src="js/edit-presence.js?v=<?php echo (int)@filemtime(__DIR__ . '/js/edit-presence.js'); ?>"></script>
+     <script src="js/stock-budget-grid.js?v=<?php echo @filemtime(__DIR__ . '/js/stock-budget-grid.js'); ?>"></script>
+     <script>if (window.RhStockBudgetGrid) window.RhStockBudgetGrid.boot();</script>
+     <?php endif; ?>
+diff --git a/admin/stock-count.php b/admin/stock-count.php
+index 2767b6a..836ff0f 100644
+--- a/admin/stock-count.php
++++ b/admin/stock-count.php
+@@ -682,7 +682,7 @@ function scSaveCountLines(PDO $pdo, int $countId, array $post, array $user, bool
+             $nm = (string)$nameQ->fetchColumn();
+             $nameQ->closeCursor();
+             $logRows[] = ['page' => 'stock-count.php', 'item' => $nm !== '' ? $nm : ('Item #' . $cl['ing']), 'id' => $cl['ing'],
+-                'field' => 'Unit cost (opening count ' . (string)$count['reference'] . ')', 'old' => $cl['old'], 'new' => $cl['new'], 'kind' => 'number'];
++                'field' => 'Unit cost (opening count ' . (string)$count['reference'] . ')', 'old' => $cl['old'], 'new' => $cl['new'], 'kind' => 'number', 'decimals' => 4];
+         }
+         $logged = rh_value_log_record($pdo, $logRows);
+         if ($logged['failed'] > 0) {
+@@ -1111,6 +1111,8 @@ if (!$error && $_SERVER['REQUEST_METHOD'] === 'POST' && scPostTruncated($_POST))
+                 if (isset($_POST['lines_json']) || !empty($_POST['line'])) {
+                     try {
+                         scSaveCountLines($pdo, $countId, $_POST, $user, $canApprove);
++                    } catch (PDOException $dbEx) {
++                        throw $dbEx; // a database error: logged and shown as a plain message by the catch below, never raw
+                     } catch (RuntimeException $saveEx) {
+                         throw new RuntimeException(rtrim($saveEx->getMessage()) . ' The count was not submitted.');
+                     }
+@@ -1667,8 +1669,10 @@ if (!$error && $_SERVER['REQUEST_METHOD'] === 'POST' && scPostTruncated($_POST))
+             if (!empty($scApproveLock)) scReleaseApproveLock($pdo, $scApproveLock);
+             if (!empty($scStartLock)) scReleaseApproveLock($pdo, $scStartLock);
+             if (!empty($scStartGate)) scReleaseApproveLock($pdo, $scStartGate);
+-            if (!($e instanceof RuntimeException)) $scErrorOpenId = 0;
+-            if ($e instanceof RuntimeException) {
++            // A database error (PDOException is a RuntimeException too) is never shown raw: logged, plain message.
++            $scUserMsg = $e instanceof RuntimeException && !($e instanceof PDOException);
++            if (!$scUserMsg) $scErrorOpenId = 0;
++            if ($scUserMsg) {
+                 $error = $e->getMessage();
+             } else {
+                 error_log('stock-count: ' . get_class($e) . ': ' . $e->getMessage());
+@@ -2112,7 +2116,12 @@ $csrf_token = generateCsrfToken();
+                 try {
+                     $fixPlan = scMeasureFixPlan($pdo, (int)$activeCount['id'], (int)$_GET['fix'], false);
+                 } catch (RuntimeException $fe) {
+-                    $fixErr = $fe->getMessage();
++                    if ($fe instanceof PDOException) { // a database error is never shown raw
++                        error_log('stock-count measure fix preview: ' . $fe->getMessage());
++                        $fixErr = 'The correction could not be worked out. Nothing was changed. Reload the page and try again.';
++                    } else {
++                        $fixErr = $fe->getMessage();
++                    }
+                 } catch (Throwable $fe) {
+                     error_log('stock-count measure fix preview: ' . $fe->getMessage());
+                     $fixErr = 'The correction could not be worked out. Nothing was changed. Reload the page and try again.';
+@@ -2197,7 +2206,9 @@ $csrf_token = generateCsrfToken();
+                     'mode' => $glMode,
+                     'm' => $glm ? ['n' => (float)$glm['n'], 'side' => (string)$glm['side'],
+                         'big' => rh_stock_measure_plural((string)$glm['big'], 2), 'small' => rh_stock_measure_plural((string)$glm['small'], 2),
+-                        'stock' => rh_stock_measure_plural((string)$glm[$glm['side']], 2)] : null,
++                        'stock' => rh_stock_measure_plural((string)$glm[$glm['side']], 2),
++                        // the names as saved, singular ("shot", "bottle"), for the grid's Small unit column
++                        'measure_big_name' => (string)$glm['big'], 'measure_small_name' => (string)$glm['small']] : null,
+                 ];
+                 if (!$blindCount) { // never in the page for the counter of a blind count
+                     $gr['start'] = number_format((float)$gl['system_quantity'], 6, '.', '');
+diff --git a/admin/stock-ingredients.php b/admin/stock-ingredients.php
+index bcb7dc3..6e2758f 100644
+--- a/admin/stock-ingredients.php
++++ b/admin/stock-ingredients.php
+@@ -2073,7 +2073,9 @@ $stockNounLow = $stockIsFood ? 'ingredient' : 'stock item';
+         }
+ 
+         // "Also open right now" warning (js/edit-presence.js): follows the item open in the edit modal, 0 = none.
++        // While the grid shows, the followed box is the grid's own (js/stock-items-grid.js): leave it alone.
+         function ingPresence(n) {
++            if (document.querySelector('.stock-ingredients-page[data-si-grid]')) return;
+             try { if (window.RHEditPresence) window.RHEditPresence.setId(n); } catch (e) { /* warning only */ }
+         }
+ 
+diff --git a/admin/stock-recipes.php b/admin/stock-recipes.php
+index ac522df..78af15b 100644
+--- a/admin/stock-recipes.php
++++ b/admin/stock-recipes.php
+@@ -105,12 +105,7 @@ if (!function_exists('rh_recipe_validate_lines')) {
+         $rs = $pdo->prepare("SELECT id FROM stock_recipes WHERE menu_item_id = ? AND menu_type = ?");
+         $rs->execute([$itemId, $type]);
+         $recipeId = (int)($rs->fetchColumn() ?: 0);
+-        $oldAmounts = [];
+-        if ($recipeId > 0) {
+-            $oa = $pdo->prepare("SELECT ingredient_id, quantity_per_portion FROM stock_recipe_ingredients WHERE recipe_id = ?");
+-            $oa->execute([$recipeId]);
+-            foreach ($oa->fetchAll(PDO::FETCH_ASSOC) as $r) { $oldAmounts[(int)$r['ingredient_id']] = (float)$r['quantity_per_portion']; }
+-        }
++        $oldAmounts = $recipeId > 0 ? rh_recipe_amount_lines($pdo, $recipeId) : [];
+         if ($recipeId === 0) {
+             $ins = $pdo->prepare("INSERT INTO stock_recipes (menu_item_id, menu_type, portions_per_recipe, created_by) VALUES (?, ?, ?, ?)");
+             $ins->execute([$itemId, $type, $portions, $userId]);
+@@ -138,42 +133,63 @@ if (!function_exists('rh_recipe_validate_lines')) {
+         }
+ 
+         $newAmounts = [];
+-        foreach ($lines as $ln) { $newAmounts[(int)$ln[0]] = (float)$ln[1]; }
++        foreach ($lines as $ln) { $newAmounts[] = [(int)$ln[0], (float)$ln[1]]; }
+         rh_recipe_amount_log($pdo, $itemId, $oldAmounts, $newAmounts);
+         return $saved;
+     }
+ 
++    /** A recipe's saved lines in their saved order, as rh_recipe_amount_log takes them: [[ingredient_id, qty per portion], ...]. */
++    function rh_recipe_amount_lines(PDO $pdo, int $recipeId): array
++    {
++        $oa = $pdo->prepare("SELECT ingredient_id, quantity_per_portion FROM stock_recipe_ingredients WHERE recipe_id = ? ORDER BY id");
++        $oa->execute([$recipeId]);
++        $out = [];
++        foreach ($oa->fetchAll(PDO::FETCH_ASSOC) as $r) { $out[] = [(int)$r['ingredient_id'], (float)$r['quantity_per_portion']]; }
++        return $out;
++    }
++
+     /**
+-     * Value change log for recipe amounts (owner 2026-11-29): one "value_change" row per ingredient whose amount per
++     * Value change log for recipe amounts (owner 2026-11-29): one "value_change" row per recipe line whose amount per
+      * portion really changed (compared at 6 decimals, as saved). Item = the dish, field = "Amount of <ingredient>",
+-     * kind number. A line added reads "none -> 0.25", a line removed "0.25 -> removed". Runs inside the caller's
+-     * transaction; a failed log write throws, so the recipe and its log are saved together or not at all.
+-     * $old / $new: [ingredient_id => quantity per portion].
++     * kind number, each amount followed by the ingredient's stock unit ("0.25 kg -> 0.3 kg"). A line added reads
++     * "none -> 0.25 kg", a line removed "0.25 kg -> removed" (also when the whole recipe is deleted). An old recipe that
++     * holds the same ingredient on more than one line logs each line ("Amount of Flour (line 2)"), paired in saved order.
++     * Runs inside the caller's transaction; a failed log write throws, so the recipe and its log are saved together or
++     * not at all. $old / $new: [[ingredient_id, quantity per portion], ...] in line order.
+      * @throws RuntimeException
+      */
+     function rh_recipe_amount_log(PDO $pdo, int $itemId, array $old, array $new): void
+     {
+         $fmt = static fn(float $q): string => number_format(round($q, 6), 6, '.', '');
++        $byIng = [];
++        foreach (['o' => $old, 'n' => $new] as $side => $list) {
++            foreach ($list as $ln) { $byIng[(int)$ln[0]][$side][] = $fmt((float)$ln[1]); }
++        }
+         $ids = [];
+-        foreach (array_unique(array_merge(array_keys($old), array_keys($new))) as $iid) {
+-            $o = isset($old[$iid]) ? $fmt($old[$iid]) : null;
+-            $n = isset($new[$iid]) ? $fmt($new[$iid]) : null;
+-            if ($o !== $n) $ids[(int)$iid] = [$o, $n];
++        foreach ($byIng as $iid => $sides) {
++            $o = $sides['o'] ?? [];
++            $n = $sides['n'] ?? [];
++            $cnt = max(count($o), count($n));
++            for ($i = 0; $i < $cnt; $i++) {
++                if (($o[$i] ?? null) !== ($n[$i] ?? null)) $ids[] = [$iid, $cnt > 1 ? $i + 1 : 0, $o[$i] ?? null, $n[$i] ?? null];
++            }
+         }
+         if (!$ids) return;
+-        $ph = implode(',', array_fill(0, count($ids), '?'));
+-        $ns = $pdo->prepare("SELECT id, name FROM stock_ingredients WHERE id IN ($ph)");
+-        $ns->execute(array_keys($ids));
++        $ingIds = array_values(array_unique(array_map(static fn($x) => $x[0], $ids)));
++        $ph = implode(',', array_fill(0, count($ingIds), '?'));
++        $ns = $pdo->prepare("SELECT id, name, unit FROM stock_ingredients WHERE id IN ($ph)");
++        $ns->execute($ingIds);
+         $names = [];
+-        foreach ($ns->fetchAll(PDO::FETCH_ASSOC) as $r) { $names[(int)$r['id']] = (string)$r['name']; }
++        $units = [];
++        foreach ($ns->fetchAll(PDO::FETCH_ASSOC) as $r) { $names[(int)$r['id']] = (string)$r['name']; $units[(int)$r['id']] = trim((string)($r['unit'] ?? '')); }
+         $ds = $pdo->prepare("SELECT item_name FROM menu_items WHERE id = ?");
+         $ds->execute([$itemId]);
+         $dish = (string)($ds->fetchColumn() ?: '');
+         $changes = [];
+-        foreach ($ids as $iid => [$o, $n]) {
++        foreach ($ids as [$iid, $lineNo, $o, $n]) {
+             $changes[] = ['page' => 'stock-recipes.php', 'item' => $dish, 'id' => $itemId,
+-                'field' => 'Amount of ' . ($names[$iid] ?? 'item #' . $iid), 'kind' => 'number',
+-                'old' => $o ?? 'none', 'new' => $n ?? 'removed'];
++                'field' => 'Amount of ' . ($names[$iid] ?? 'item #' . $iid) . ($lineNo > 0 ? ' (line ' . $lineNo . ')' : ''), 'kind' => 'number',
++                'old' => $o ?? 'none', 'new' => $n ?? 'removed', 'unit' => $units[$iid] ?? ''];
+         }
+         usort($changes, static fn($a, $b) => strcmp($a['field'], $b['field']));
+         $logged = rh_value_log_record($pdo, $changes);
+@@ -445,7 +461,20 @@ if (!$error && $_SERVER['REQUEST_METHOD'] === 'POST') {
+                 }
+                 // Use the raw type directly — no fallback. A recipe only exists for its actual type,
+                 // so falling back to 'food' would silently delete the wrong recipe.
+-                $pdo->prepare("DELETE FROM stock_recipes WHERE menu_item_id = ? AND menu_type = ?")->execute([$itemId, $typeRaw3]);
++                // The removed amounts are logged ("0.25 kg -> removed") in the same transaction: deleted and logged
++                // together, or neither (a failed log write throws and the catch below rolls the delete back).
++                rh_with_create_lock($pdo, 'stock_recipe', function () use ($pdo, $itemId, $typeRaw3) {
++                    $pdo->beginTransaction();
++                    $rs = $pdo->prepare("SELECT id FROM stock_recipes WHERE menu_item_id = ? AND menu_type = ? ORDER BY id");
++                    $rs->execute([$itemId, $typeRaw3]);
++                    $oldLines = [];
++                    foreach ($rs->fetchAll(PDO::FETCH_COLUMN) as $rid) {
++                        $oldLines = array_merge($oldLines, rh_recipe_amount_lines($pdo, (int)$rid));
++                    }
++                    $pdo->prepare("DELETE FROM stock_recipes WHERE menu_item_id = ? AND menu_type = ?")->execute([$itemId, $typeRaw3]);
++                    rh_recipe_amount_log($pdo, $itemId, $oldLines, []);
++                    $pdo->commit();
++                });
+                 $message = 'Recipe deleted.';
+             }
+         } catch (Throwable $e) {
+diff --git a/admin/stock-reorder.php b/admin/stock-reorder.php
+index 9f07239..2a772b9 100644
+--- a/admin/stock-reorder.php
++++ b/admin/stock-reorder.php
+@@ -319,6 +319,7 @@ if (!$error && $groups) {
+     <?php if ($roGridData): ?>
+     <script src="js/sheet-grid.js?v=<?php echo @filemtime(__DIR__ . '/js/sheet-grid.js'); ?>"></script>
+     <script src="js/sheet-review.js?v=<?php echo @filemtime(__DIR__ . '/js/sheet-review.js'); ?>"></script>
++    <script src="js/edit-presence.js?v=<?php echo (int)@filemtime(__DIR__ . '/js/edit-presence.js'); ?>"></script>
+     <script src="js/stock-reorder-grid.js?v=<?php echo @filemtime(__DIR__ . '/js/stock-reorder-grid.js'); ?>"></script>
+     <script>if (window.RhStockReorderGrid) window.RhStockReorderGrid.boot();</script>
+     <?php endif; ?>
+diff --git a/scripts/tests/admin_presence.php b/scripts/tests/admin_presence.php
+index f8c584c..20c7d76 100644
+--- a/scripts/tests/admin_presence.php
++++ b/scripts/tests/admin_presence.php
+@@ -257,7 +257,22 @@ try {
+     check(!$threw, 'a failing database never raises out of the booking banner functions');
+ 
+     // ---- "Also has this open" (editing mode, warning only) ----
+-    check(rh_presence_edit_pages() === ['edit-booking' => 'edit-booking.php', 'stock-count' => 'stock-count.php', 'data-import' => 'data-import.php', 'stock-ingredients' => 'stock-ingredients.php', 'menu-food' => 'menu-management.php', 'menu-drink' => 'menu-management.php'], 'editing: allow-list maps each key to its page file');
++    check(rh_presence_edit_pages() === ['edit-booking' => 'edit-booking.php', 'stock-count' => 'stock-count.php', 'data-import' => 'data-import.php', 'stock-ingredients' => 'stock-ingredients.php', 'menu-food' => 'menu-management.php', 'menu-drink' => 'menu-management.php', 'stock-items-grid' => 'stock-ingredients.php', 'stock-reorder' => 'stock-reorder.php', 'stock-budget' => 'stock-budget.php'], 'editing: allow-list maps each key to its page file (stock grids: Stock Items, Reorder, Budget, LATER 2026-11-30)');
++    // The Stock Items grid (whole grid, id 1) and one item open in the Edit form (stock-ingredients, id 1) are different records.
++    $setBooker($mgrId, 20, 'stock-ingredients.php', ['k' => 'stock-items-grid', 'id' => 1, 'since' => time() - 60]);
++    $oG = rh_presence_edit_others($pdo, $adminId, 'stock-items-grid', 1);
++    check(count($oG) === 1 && rh_presence_edit_others($pdo, $adminId, 'stock-ingredients', 1) === [], 'editing: someone on the Stock Items grid is listed for the grid, not for item 1 in the Edit form', json_encode($oG));
++    $setBooker($mgrId, 20, 'stock-budget.php', ['k' => 'stock-budget', 'id' => 202611, 'since' => time() - 60]);
++    check(count(rh_presence_edit_others($pdo, $adminId, 'stock-budget', 202611)) === 1 && rh_presence_edit_others($pdo, $adminId, 'stock-budget', 202612) === [], 'editing: Budget presence is per month (id YYYYMM)');
++    // The grids put the box in their toolbar with these keys, and their pages load the poller.
++    $gk = ['admin/js/stock-items-grid.js' => "presenceBox('stock-items-grid', 1)", 'admin/js/stock-reorder-grid.js' => "presenceBox('stock-reorder', 1)", 'admin/js/stock-budget-grid.js' => "presenceBox('stock-budget', id)"];
++    foreach ($gk as $f => $needle) {
++        $src = (string)file_get_contents(__DIR__ . '/../../' . $f);
++        check(strpos($src, $needle) !== false && strpos($src, 'grid.toolbar.appendChild(state.presenceBox)') !== false && strpos($src, 'RHEditPresence.refresh()') !== false, "editing: $f puts the box in the grid toolbar and refreshes the poller");
++    }
++    foreach (['stock-reorder.php', 'stock-budget.php', 'stock-ingredients.php'] as $f) {
++        check(strpos((string)file_get_contents(__DIR__ . '/../../admin/' . $f), 'js/edit-presence.js') !== false, "editing: $f loads js/edit-presence.js");
++    }
+     $pdo->prepare("DELETE FROM admin_presence WHERE user_id IN (?, ?, ?)")->execute([$adminId, $mgrId, $staffId]);
+     $ed42 = ['k' => 'edit-booking', 'id' => 42, 'since' => time() - 190];
+     $setBooker($mgrId, 20, 'edit-booking.php', $ed42);
+diff --git a/scripts/tests/pos_kds_stock_accounting.php b/scripts/tests/pos_kds_stock_accounting.php
+index 1b70730..14f38cd 100644
+--- a/scripts/tests/pos_kds_stock_accounting.php
++++ b/scripts/tests/pos_kds_stock_accounting.php
+@@ -308,6 +308,20 @@ function zz_station_hours_rows(): array
+     return zz_q("SELECT setting_key, setting_value, updated_at FROM site_settings WHERE setting_key IN (" . zz_in($keys) . ") ORDER BY setting_key", $keys);
+ }
+ /** Delete every row this run created (by marker / linkage) + its PDFs + sequences; reset AUTO_INCREMENTs. */
++/** The run's stock movements for these order lines (deductions source_type 'pos_order', restores 'void_restore' of a
++ *  'pos_order'), new ids only (>= the start snapshot), and their batch deductions. */
++function zz_del_line_moves(callable $del, callable $col, array $lines, int $aiFrom): void
++{
++    $sql = "SELECT id FROM stock_adjustments WHERE id >= ? AND source_id IN (" . zz_in($lines) . ") AND "
++        . (zz_has_col('stock_adjustments', 'restore_of_type')
++            ? "(source_type = 'pos_order' OR (source_type = 'void_restore' AND restore_of_type = 'pos_order'))"
++            : "source_type IN ('pos_order', 'void_restore')");
++    $adj = $col($sql, array_merge([$aiFrom], $lines));
++    if (!$adj) { return; }
++    $del('stock_batch_deductions', "adjustment_id IN (" . zz_in($adj) . ")", $adj);
++    $del('stock_adjustments', "id IN (" . zz_in($adj) . ")", $adj);
++}
++
+ function zz_cleanup(array $state): array
+ {
+     global $pdo, $__zzRoot;
+@@ -363,6 +377,10 @@ function zz_cleanup(array $state): array
+         }
+         if (zz_has_col('idempotency_keys', 'entity_id')) { $del('idempotency_keys', "entity_type = 'stock_order' AND entity_id IN (" . zz_in($orders) . ")", $orders); }
+         $del('booking_charges', "stock_order_id IN (" . zz_in($orders) . ")", $orders);
++        // Stock movements are linked to the order LINE (source_id = stock_order_items.id), not the ingredient: a deduction
++        // or restore on an ingredient that is not a ZZ fixture would outlive its order. Remove them by that link first.
++        $runLines = $col("SELECT id FROM stock_order_items WHERE order_id IN (" . zz_in($orders) . ")", $orders);
++        if ($runLines) { zz_del_line_moves($del, $col, $runLines, (int)($snap['ai']['stock_adjustments'] ?? 1)); }
+         $del('stock_order_items', "order_id IN (" . zz_in($orders) . ")", $orders);
+         $del('stock_orders', "id IN (" . zz_in($orders) . ")", $orders);
+     }
+@@ -377,6 +395,18 @@ function zz_cleanup(array $state): array
+     if ($ing) { $del('stock_ingredients', "id IN (" . zz_in($ing) . ")", $ing); }
+     // Shift rows and order-less audit rows written by THIS run's admin after the run started (new ids only).
+     $ai = $snap['ai'];
++    // POS-order stock movements written during the run (new ids only) whose order line no longer exists: an order the
++    // run (or the smoke test) deleted before this cleanup could find its lines. Their batch deductions go with them.
++    if (zz_has_table('stock_adjustments') && isset($ai['stock_adjustments'])) {
++        $orphan = $col("SELECT a.id FROM stock_adjustments a LEFT JOIN stock_order_items l ON l.id = a.source_id
++                        WHERE a.id >= ? AND a.created_at >= ? AND a.source_type IN ('pos_order', 'void_restore') AND l.id IS NULL"
++            . (zz_has_col('stock_adjustments', 'restore_of_type') ? " AND (a.source_type = 'pos_order' OR a.restore_of_type = 'pos_order')" : ''),
++            [(int)$ai['stock_adjustments'], $runStart]);
++        if ($orphan) {
++            $del('stock_batch_deductions', "adjustment_id IN (" . zz_in($orphan) . ")", $orphan);
++            $del('stock_adjustments', "id IN (" . zz_in($orphan) . ")", $orphan);
++        }
++    }
+     $del('stock_shift_closes', "id >= ? AND user_id = ? AND created_at >= ? AND notes LIKE ?", [(int)($ai['stock_shift_closes'] ?? 1), $adminId, $runStart, '%' . ZZ . '%']);
+     $del('stock_shift_opens', "id >= ? AND user_id = ? AND notes LIKE ?", [(int)($ai['stock_shift_opens'] ?? 1), $adminId, '%' . ZZ . '%']);
+     // Till audit rows with no order (float_set / shift_closed, order_id NULL since migration 079) by the test admin during the run.
+diff --git a/scripts/tests/sheet_grid_test.mjs b/scripts/tests/sheet_grid_test.mjs
+index c5c5744..a4e8eee 100644
+--- a/scripts/tests/sheet_grid_test.mjs
++++ b/scripts/tests/sheet_grid_test.mjs
+@@ -295,5 +295,49 @@ ok('review and grid format money the same', [0, 0.5, 12.3, 8500, 1234567.89, 0.0
+     ok('review: no decimals = as before', R.formatValue(0.013, 'number') === '0.013');
+ }
+ 
++// ---- LATER round (owner 2026-11-30): no 6-decimal cap, saved values at the column decimals, PHP rounding, amount checks
++{
++    const Q8 = { key: 'q', label: 'Qty', type: 'number', step: 0.00000001 };
++    ok('copy: 8 decimals are not cut to 6', L.formatValue(0.00000012, Q8) === '0.00000012' && L.plainNumber(1.12345678) === '1.12345678');
++    ok('copy: float noise is not shown (0.1 + 0.2)', L.plainNumber(0.1 + 0.2) === '0.3' && L.formatMoney(0.1 + 0.2) === '0.30');
++    ok('copy: no exponent text for tiny or huge values', L.plainNumber(1e-7) === '0.0000001' && L.plainNumber(1.5e21) === '1500000000000000000000' && L.plainNumber(-2.5e-7) === '-0.00000025');
++    ok('money keeps more than 6 decimals of an old value', L.formatMoney(0.00000125) === '0.00000125');
++    const s8 = { readOnly: false, columns: [{ key: 'name', label: 'Item', type: 'text', readOnly: true }, Q8],
++        rows: [{ id: 1, label: 'A', cells: { name: 'A', q: 0.12345678 } }, { id: 2, label: 'B', cells: { name: 'B', q: 1 } }] };
++    const f8 = L.planFill(s8, { r1: 0, c1: 1, r2: 1, c2: 1 });
++    ok('fill down: an 8-decimal value fills at 8 decimals (not refused, not cut)', f8.apply.length === 1 && f8.apply[0].new === 0.12345678 && !f8.skipped.length, f8);
++    ok('review and grid still format money the same', [0, 0.5, 12.3, 8500, 1234567.89, 0.0125, 0.00000125, 0.1 + 0.2].every(v => R.formatValue(v, 'money') === L.formatMoney(v)));
++
++    const P4 = { key: 'c', label: 'Cost', type: 'number', step: 0.0001 };
++    const M = { key: 'p', label: 'Price', type: 'money' };
++    ok('save value: number padded to the step ("0.0130")', L.saveValue(0.013, P4) === '0.0130' && L.saveValue('0.013', P4) === '0.0130');
++    ok('save value: extra stored decimals kept, not rounded away', L.saveValue(0.01255, P4) === '0.01255');
++    ok('save value: money at 2 decimals, no commas', L.saveValue(8500, M) === '8500.00' && L.saveValue('8,500.5', M) === '8500.50');
++    ok('save value: no step = as typed, no padding', L.saveValue(12.5, { type: 'number' }) === '12.5');
++    ok('save value: blank = null; text, select and yes/no as they are', L.saveValue('', P4) === null && L.saveValue(null, M) === null
++        && L.saveValue(true, { type: 'bool' }) === true && L.saveValue('7', { type: 'select' }) === '7' && L.saveValue(' a ', { type: 'text' }) === ' a ');
++    const sc = L.saveChanges([{ id: 3, key: 'c', old: '0.0125', new: 0.013, item: 'X', field: 'Cost', kind: 'number' },
++        { id: 3, key: 'p', old: 8500, new: null, item: 'X', field: 'Price', kind: 'money' }], [P4, M]);
++    ok('saveChanges: old and new both plain text at the column decimals; other keys kept',
++        eq(sc, [{ id: 3, key: 'c', old: '0.0125', new: '0.0130', item: 'X', field: 'Cost', kind: 'number' },
++            { id: 3, key: 'p', old: '8500.00', new: null, item: 'X', field: 'Price', kind: 'money' }]), sc);
++
++    // PHP round() (8.x, pre-rounding): half away from zero; Math.round(x * 100) / 100 is wrong on these.
++    const php = [[1.005, 2, 1.01], [2.675, 2, 2.68], [0.285, 2, 0.29], [-0.005, 2, -0.01], [1.00005, 4, 1.0001], [0.334665, 2, 0.33],
++        [12.345, 2, 12.35], [25 / 6, 4, 4.1667], [0.125, 2, 0.13], [1.0049999999, 2, 1], [0, 2, 0], [-0, 2, 0]];
++    const bad = php.filter(([v, d, w]) => L.phpRound(v, d) !== w).map(([v, d, w]) => [v, d, w, L.phpRound(v, d)]);
++    ok('phpRound matches PHP round() on half-cents and odd values', bad.length === 0, bad);
++
++    ok('review: check:true flags a big non-price move', R.flag({ kind: 'number', check: true, old: '1000.00', new: '1600.00' })
++        && R.flag({ kind: 'number', check: true, old: '1000.00', new: '400.00' }) && !R.flag({ kind: 'number', check: true, old: '1000.00', new: '1400.00' }));
++    ok('review: check:true from or to 0 is flagged; without check never', R.flag({ kind: 'number', check: true, old: '', new: '5.00' })
++        && !R.flag({ kind: 'number', old: '1000', new: '9000' }));
++    ok('review: a check:true change is not counted as a price', R.summary([{ kind: 'number', check: true }]) === '1 change' && !R.isPrice({ kind: 'number', check: true }));
++    ok('review: flag words "Check this amount" vs "Check this price"', R.flagLabel({ kind: 'number', check: true }) === 'Check this amount' && R.flagLabel({ kind: 'money' }) === 'Check this price');
++    ok('review: count line names prices and amounts', R.checkLine([{ kind: 'money', old: 1, new: 0 }, { kind: 'number', check: true, old: 10, new: 100 }, { kind: 'number', check: true, old: 10, new: 0 }]) === ' 1 price and 2 amounts to check.'
++        && R.checkLine([{ kind: 'money', old: 1, new: 9 }]) === ' 1 price to check.' && R.checkLine([{ kind: 'text' }]) === '');
++    ok('review: decimals pad and never round away', R.formatValue('0.013', 'number', 4) === '0.0130' && R.formatValue(0.01255, 'number', 4) === '0.01255' && R.formatValue('1,234.5', 'number', 2) === '1,234.50');
++}
++
+ console.log(`\n${pass} passed, ${fail} failed`);
+ process.exit(fail ? 1 : 0);
+diff --git a/scripts/tests/stock_budget.php b/scripts/tests/stock_budget.php
+index c94de03..7d4b96d 100644
+--- a/scripts/tests/stock_budget.php
++++ b/scripts/tests/stock_budget.php
+@@ -81,6 +81,26 @@ try {
+     check(!$r['ok'], 'Save: target % above 100 is refused');
+     $r = rh_sbud_save($pdo, '2020-01', [['category' => $catA, 'mode' => 'fixed', 'amount' => '5']], $adminId, 'manual', $now);
+     check(!$r['ok'], 'Save: a past month is closed');
++    // LATER 9: every bad line is named, not just the first; the same category twice is refused, never "last wins".
++    $auditBefore = (int)col($pdo, "SELECT COUNT(*) FROM stock_budget_audit WHERE budget_month = ?", [$ym . '-01']);
++    $r = rh_sbud_save($pdo, $ym, [
++        ['category' => $catA, 'mode' => 'target_pct', 'target_pct' => '150'],
++        ['category' => 'Not a category ' . $run, 'mode' => 'fixed', 'amount' => '5'],
++        ['category' => $catB, 'mode' => 'fixed', 'amount' => '-1'],
++    ], $adminId, 'manual', $now);
++    check(!$r['ok'] && strpos($r['error'], 'target % for ' . $catA) !== false && strpos($r['error'], '"Not a category ' . $run . '"') !== false
++        && strpos($r['error'], 'budget for ' . $catB . ' must be between') !== false, 'Save: the error names every bad line (three here)', $r['error']);
++    $r = rh_sbud_save($pdo, $ym, [
++        ['category' => $catA, 'mode' => 'fixed', 'amount' => '1000', 'control' => 'warn'],
++        ['category' => $catB, 'mode' => 'fixed', 'amount' => '500', 'control' => 'approval'],
++        ['category' => mb_strtoupper($catA), 'mode' => 'fixed', 'amount' => '2000', 'control' => 'warn'],
++        ['category' => $catA, 'mode' => 'fixed', 'amount' => '3000', 'control' => 'warn'],
++    ], $adminId, 'manual', $now);
++    check(!$r['ok'] && substr_count($r['error'], 'more than once') === 1 && strpos($r['error'], 'budget for ' . $catA . ' is given more than once') !== false,
++        'Save: the same category twice (any spelling) is refused once, with a clear message', $r['error']);
++    check((float)col($pdo, "SELECT amount FROM stock_budgets WHERE budget_month = ? AND category = ?", [$ym . '-01', $catA]) === 1000.0
++        && (int)col($pdo, "SELECT COUNT(*) FROM stock_budget_audit WHERE budget_month = ?", [$ym . '-01']) === $auditBefore,
++        'Save: a refused save changes nothing and writes no history');
+ 
+     // --- Spent / committed / left -------------------------------------------------------------
+     $goodsIn($ingA, 300, '2031-03-03 10:00:00');
+diff --git a/scripts/tests/stock_count_grid.php b/scripts/tests/stock_count_grid.php
+index 6db00f7..ddcf0ab 100644
+--- a/scripts/tests/stock_count_grid.php
++++ b/scripts/tests/stock_count_grid.php
+@@ -74,6 +74,11 @@ $fn = substr($pg, (int)strpos($pg, 'function scSaveCountLines'), 30000);
+ $pLog = strpos($fn, 'rh_value_log_record(');
+ $pCommit = strpos($fn, '$pdo->commit()');
+ check($pLog !== false && $pCommit !== false && $pLog < $pCommit && strpos($fn, 'beginTransaction') < $pLog, 'Cost log is written inside the save transaction, before the commit');
++// A database error is never shown raw (PDOException is a RuntimeException): logged, plain message (LATER 2026-11-30).
++$sub = substr($pg, (int)strpos($pg, "if (\$action === 'submit_count')"), 1200);
++check(strpos($sub, 'catch (PDOException') !== false && strpos($sub, 'catch (PDOException') < strpos($sub, 'catch (RuntimeException'), 'Submit: a database error during the save is not turned into a shown message');
++check(strpos($pg, '$e instanceof RuntimeException && !($e instanceof PDOException)') !== false && strpos($pg, "error_log('stock-count: ' . get_class(\$e)") !== false, 'Page errors: a database error is logged and the person sees a plain message');
++check(strpos($pg, "'measure_big_name' => (string)\$glm['big'], 'measure_small_name' => (string)\$glm['small']") !== false && strpos($js, 'oneOf(') === false, 'Grid data carries the singular measure names; the grid no longer guesses them from the plural');
+ 
+ echo "\n$pass passed, $fail failed\n";
+ exit($fail ? 1 : 0);
+diff --git a/scripts/tests/stock_count_grid_js.mjs b/scripts/tests/stock_count_grid_js.mjs
+index cfd639f..e4bbc12 100644
+--- a/scripts/tests/stock_count_grid_js.mjs
++++ b/scripts/tests/stock_count_grid_js.mjs
+@@ -29,8 +29,8 @@ function page() {
+     const action = { addEventListener(t, f) { if (t === 'click') listeners.push(f); }, removeEventListener() {} };
+     const data = { opening: true, readOnly: false, blind: true, currency: 'MWK', reasons: [],
+         rows: [{ id: 1, name: 'Flour', category: 'Dry', unit: 'kg', cost: 50 }, { id: 2, name: 'Salt', category: 'Dry', unit: 'kg', cost: 8 },
+-            { id: 3, name: 'Gin', category: 'Spirits', unit: 'bottle', cost: 900, m: { big: 'bottles', small: 'shots', n: 25, side: 'big' } },
+-            { id: 4, name: 'Wine', category: 'Wine', unit: 'litre', cost: 50, m: { big: 'cases', small: 'glasses', n: 12, side: 'small' } }] };
++            { id: 3, name: 'Gin', category: 'Spirits', unit: 'bottle', cost: 900, m: { big: 'bottles', small: 'shots', n: 25, side: 'big', measure_big_name: 'bottle', measure_small_name: 'shot' } },
++            { id: 4, name: 'Wine', category: 'Wine', unit: 'litre', cost: 50, m: { big: 'cases', small: 'glasses', n: 12, side: 'small', measure_big_name: 'case', measure_small_name: 'glass' } }] };
+     const stub = () => ({ hidden: true, isConnected: true, textContent: '', appendChild() {}, setAttribute() {} });
+     const els = { scGridHost: stub(), scViewBar: stub(), countForm: form, scGridData: { textContent: JSON.stringify(data) } };
+     let changes = [];
+@@ -123,7 +123,7 @@ const ci = o6.columns.map((c) => c.key);
+ const su = o6.columns.find((c) => c.key === 'small_unit') || {};
+ const cell = (id) => ((o6.rows || []).find((r) => r.id === id) || { cells: {} }).cells.small_unit;
+ check(ci.indexOf('small_unit') === ci.indexOf('unit') + 1 && su.readOnly === true, 'Small unit column sits after Unit, read-only', ci.join(','));
+-check(cell(3) === 'shot, 25 per bottle' && cell(4) === 'glass, 12 per case' && cell(1) === '\u2013', 'Small unit: the page\'s plural names back to one ("shot, 25 per bottle", "glass, 12 per case"); no measure shows a dash', cell(3) + ' / ' + cell(4) + ' / ' + cell(1));
++check(cell(3) === 'shot, 25 per bottle' && cell(4) === 'glass, 12 per case' && cell(1) === '\u2013', 'Small unit: the page\'s singular names as saved ("shot, 25 per bottle", "glass, 12 per case"); no measure shows a dash', cell(3) + ' / ' + cell(4) + ' / ' + cell(1));
+ check(typeof su.sortValue === 'function' && su.sortValue(cell(1), { _m: null }) === null && su.sortValue(cell(3), { _m: {} }) === cell(3), 'Small unit sorts lines without a measure last');
+ 
+ console.log('\n' + pass + ' passed, ' + fail + ' failed');
+diff --git a/scripts/tests/stock_receiving_grid.php b/scripts/tests/stock_receiving_grid.php
+index e6e46d5..092954b 100644
+--- a/scripts/tests/stock_receiving_grid.php
++++ b/scripts/tests/stock_receiving_grid.php
+@@ -96,6 +96,9 @@ if (count($L) === 2) {
+             ['B', 'Receive now (kg), more than outstanding', '10', '12', false],
+         ], 'Grid file: Receive stock opens the review list first: both quantities and A\'s new price (B\'s unchanged price not listed)', json_encode([$o['blockedFirst'] ?? null, $fields]));
+     check(!empty($o['sent']), 'Grid file: the review list\'s Save sends the form', json_encode($o));
++    $notes = array_map(static fn($c) => (string)($c['note'] ?? ''), $rv);
++    check($notes === ['', '', 'Expiry 2031-01-01; Over-delivery note: Supplier sent extra'],
++        'Grid file: the review list also shows the expiry date and the over-delivery note (LATER 16)', json_encode($notes));
+     $gridPost = (array)($o['gridPost'] ?? []);
+     check($gridPost !== [] && $gridPost === (array)($o['directPost'] ?? null), 'Grid file: the form sends the same lines_json as the same values typed in List view', json_encode([$gridPost, $o['directPost'] ?? null]));
+     $ld = (array)($o['listDom'] ?? []);
+@@ -116,6 +119,22 @@ if (count($L) === 2) {
+     $o = $js(['changes' => $badExp, 'direct' => [], 'mode' => 'grid']);
+     check(!empty($o['blockedFirst']) && empty($o['review']) && empty($o['sent']) && strpos((string)($o['note'] ?? ''), 'YYYY-MM-DD') !== false,
+         'Grid file: a bad expiry date stops in the grid with a message, nothing sent', json_encode($o));
++
++    // LATER 14: the review lists a price change exactly when the save logs one (PHP's rounding, odd pack sizes).
++    // 2.001 a crate of 12: PHP round(2.001 / 12, 4) = 0.1668 (plain JS rounding gave 0.1667).
++    $odd = [['id' => (int)$a, 'key' => 'q', 'old' => 2, 'new' => 1], ['id' => (int)$a, 'key' => 'c', 'old' => 120000, 'new' => '2.001']];
++    foreach (['0.1668' => false, '0.1667' => true] as $uc => $listed) {
++        $phpSays = number_format(round(2.001 / 12, 4), 4, '.', '') !== $uc;
++        $o = $js(['changes' => $odd, 'direct' => [], 'mode' => 'grid', 'patch' => [$a => ['unit_cost' => (string)$uc, 'pack' => 12]]]);
++        $priced = array_values(array_filter((array)($o['review'] ?? []), static fn($c) => !empty($c['price'])));
++        check($phpSays === $listed && (count($priced) === 1) === $listed,
++            "Price check matches the save: 2.001 a crate of 12 vs order $uc a unit " . ($listed ? 'is listed' : 'is not listed'), json_encode([$phpSays, $priced]));
++    }
++
++    // LATER 13/15: an input the browser refuses shows List view for now (never stored), with the browser's message; nothing sent.
++    $o = $js(['changes' => $changes, 'direct' => [], 'mode' => 'grid', 'invalid' => true]);
++    check(empty($o['sent']) && ($o['shown'] ?? null) === ['list'] && (int)($o['reported'] ?? 0) === 1,
++        'An invalid input: List view shown for now (not stored), the browser\'s message, nothing sent', json_encode([$o['sent'] ?? null, $o['shown'] ?? null, $o['reported'] ?? null]));
+ }
+ 
+ // 4. The grid's lines_json posted to the real receive
+diff --git a/scripts/tests/stock_receiving_grid_js.mjs b/scripts/tests/stock_receiving_grid_js.mjs
+index ec9f220..53313db 100644
+--- a/scripts/tests/stock_receiving_grid_js.mjs
++++ b/scripts/tests/stock_receiving_grid_js.mjs
+@@ -16,6 +16,15 @@ const html = readFileSync(process.argv[2], 'utf8');
+ const cs = JSON.parse(readFileSync(process.argv[3], 'utf8'));
+ const dm = /<script type="application\/json" id="rcGridData">([\s\S]*?)<\/script>/.exec(html);
+ if (!dm) { console.log(JSON.stringify({ error: 'no rcGridData' })); process.exit(0); }
++// case.patch = {lineId: {unit_cost, pack}}: change a line's printed facts (odd pack sizes and prices for the rounding check).
++let gridData = dm[1];
++if (cs.patch) {
++    const d = JSON.parse(gridData);
++    (d.rows || []).forEach((r) => { Object.assign(r, cs.patch[String(r.id)] || {}); });
++    gridData = JSON.stringify(d);
++}
++// The engine's pure logic (phpRound), loaded as the page loads it.
++const engine = (() => { const sb = { module: { exports: {} } }; vm.runInNewContext(readFileSync(join(root, 'admin/js/sheet-grid.js'), 'utf8'), sb); return sb.module.exports; })();
+ 
+ // The page's own rcPackLines(form), cut out of the rendered page by brace matching.
+ const at = html.indexOf('function rcPackLines(form)');
+@@ -85,7 +94,7 @@ function buildForm() {
+         addEventListener: (t, f) => { if (t === 'click') clicks.push(f); },
+         removeEventListener() {},
+         setAttribute: (k, v) => { attrs[k] = v; }, removeAttribute: (k) => { delete attrs[k]; }, attrs,
+-        checkValidity: () => true, reportValidity: () => true,
++        checkValidity: () => !cs.invalid, reportValidity: () => { reported++; return !cs.invalid; },
+         clicks,
+         field: (id, n) => idEls.find((e) => e.value === String(id)).closest('tr').fields[n + '[]']
+     };
+@@ -95,15 +104,18 @@ function buildForm() {
+ const stub = (more) => Object.assign({ hidden: true, isConnected: true, textContent: '', appendChild() {}, setAttribute() {}, removeAttribute() {} }, more || {});
+ 
+ let form = buildForm();
+-const els = { rcGridHost: stub(), rcViewBar: stub(), rcGridNote: stub(), receiveForm: form, rcGridData: stub({ textContent: dm[1] }) };
++const els = { rcGridHost: stub(), rcViewBar: stub(), rcGridNote: stub(), receiveForm: form, rcGridData: stub({ textContent: gridData }) };
+ let current = (cs.changes || []).slice();
+ const grid = { toolbar: stub(), getChanges: () => current.slice(), commit: () => true, clearChanges() { current = []; }, destroy() {},
+     setRows(rows) { grid.lastRows = rows; } };
+ let sw = null;
+ const reviews = [];
++const shown = []; // switches made with show(): for now only, never stored
++let reported = 0;
+ const window = {
+-    RhSheetGrid: { wanted: () => cs.wanted !== false, create: (h, o) => { grid.lastRows = o.rows; return grid; },
+-        viewSwitch: (k, cb) => { sw = cb; return { el: stub({ querySelector: () => null }), destroy() {} }; } },
++    RhSheetGrid: { wanted: () => cs.wanted !== false, create: (h, o) => { grid.lastRows = o.rows; return grid; }, logic: engine,
++        viewSwitch: (k, cb) => { sw = cb; return { el: stub({ querySelector: () => null }), destroy() {},
++            show: (v) => { shown.push(v); if (v === 'list') cb.onList(); else if (v === 'grid') cb.onGrid(); } }; } },
+     RhSheetReview: { open: (o) => reviews.push(o) },
+     addEventListener() {},
+     console
+@@ -170,4 +182,4 @@ if (cs.mode !== 'list') {
+     (grid.lastRows || []).forEach((r) => { back[r.id] = { q: r.cells.q, c: r.cells.c, e: r.cells.e, n: r.cells.n }; });
+ }
+ 
+-console.log(JSON.stringify({ rows, blockedFirst: first.prevented, review, sent, gridPost, directPost, listDom, back, note }));
++console.log(JSON.stringify({ rows, blockedFirst: first.prevented, review, sent, gridPost, directPost, listDom, back, note, shown, reported }));
+diff --git a/scripts/tests/stock_recipes_grid.php b/scripts/tests/stock_recipes_grid.php
+index a3d505f..b38c525 100644
+--- a/scripts/tests/stock_recipes_grid.php
++++ b/scripts/tests/stock_recipes_grid.php
+@@ -58,8 +58,11 @@ $vLog = "SELECT details FROM admin_activity_log WHERE action = 'value_change' AN
+ $logShape = static function ($rows): array {
+     return array_map(static fn($r) => (string)preg_replace('/; id=\d+;/', ';', (string)$r['details']), (array)$rows);
+ };
+-$logLine = static fn(int $n, string $t, string $o, string $nw): string
+-    => "page=stock-recipes.php; item={$tag}Dish$n; field=Amount of $tag$t; kind=number; old=$o; new=$nw";
++// Amounts carry the ingredient's stock unit (A, B kg; C l); "none" / "removed" never do.
++$logLine = static function (int $n, string $t, string $o, string $nw, string $line = '') use ($tag): string {
++    $u = static fn(string $v): string => is_numeric($v) ? $v . ' ' . ($t === 'C' ? 'l' : 'kg') : $v;
++    return "page=stock-recipes.php; item={$tag}Dish$n; field=Amount of $tag$t$line; kind=number; old={$u($o)}; new={$u($nw)}";
++};
+ $grid = function (array $rows, array $extraPost = []) use ($harnessRun, $run, $vLines, $shape, $vLog, $logShape): array {
+     $r = $harnessRun(['scenario' => 'grid', 'run' => $run, 'rows' => json_encode($rows)] + $extraPost, ['verify' => [$vLines, $vLog], 'session_keys' => ['stock_msg', 'stock_err']]);
+     return [$r, (array)($r['json'] ?? []), $shape($r['verify'][0] ?? []), $logShape($r['verify'][1] ?? [])];
+@@ -165,8 +168,34 @@ check(($f['1C'] ?? null) === [0.2, 100.0, 1] && !isset($f['1B']) && $l === [$log
+     'Line added and removed: B logged 0.1 -> removed, C logged none -> 0.2, A unchanged not logged', json_encode([$f, $l]));
+ require_once __DIR__ . '/../../admin/includes/value-change-log.php';
+ $sent = array_map(static fn($d) => rh_value_log_sentence(str_replace('; item=', '; id=1; item=', $d)), $l);
+-check($sent === ["Changed {$tag}Dish1 Amount of {$tag}B from 0.1 to removed", "Changed {$tag}Dish1 Amount of {$tag}C from none to 0.2"],
+-    'Staff activity reads them plainly ("from 0.1 to removed", "from none to 0.2")', json_encode($sent));
++check($sent === ["Changed {$tag}Dish1 Amount of {$tag}B from 0.1 kg to removed", "Changed {$tag}Dish1 Amount of {$tag}C from none to 0.2 l"],
++    'Staff activity reads them plainly, with the unit ("from 0.1 kg to removed", "from none to 0.2 l")', json_encode($sent));
++$sent = array_map(static fn($d) => rh_value_log_sentence(str_replace('; item=', '; id=1; item=', $d)), [$logLine(1, 'A', '0.25', '0.3')]);
++check($sent === ["Changed {$tag}Dish1 Amount of {$tag}A from 0.25 kg to 0.3 kg"], 'A changed amount reads "from 0.25 kg to 0.3 kg"', json_encode($sent));
++
++// 4b-2. Recipe deleted: every removed amount is logged; the lines go with it
++$del = function (int $n, array $extraPost = []) use ($harnessRun, $run, $vLines, $shape, $vLog, $logShape): array {
++    $r = $harnessRun(['scenario' => 'delete', 'run' => $run, 'dish' => (string)$n] + $extraPost, ['verify' => [$vLines, $vLog], 'session_keys' => ['stock_msg', 'stock_err']]);
++    return [$r, $shape($r['verify'][0] ?? []), $logShape($r['verify'][1] ?? [])];
++};
++[$r, $f, $l] = $del(1);
++$safe($r, 'Recipe deleted');
++check(!isset($f['1A']) && !isset($f['1B']) && isset($f['2A']) && ($r['session']['stock_msg'] ?? '') === 'Recipe deleted.'
++    && $l === [$logLine(1, 'A', '0.25', 'removed'), $logLine(1, 'B', '0.1', 'removed')], 'Delete recipe: lines gone, each amount logged "x kg -> removed"', json_encode([$f, $l, $r['session'] ?? null]));
++[$r, $f, $l] = $del(1, ['logfail' => '1']);
++$safe($r, 'Recipe delete, log fails');
++check($f === $start && $l === [] && strpos((string)($r['session']['stock_err'] ?? ''), 'change log could not be written') !== false && empty($r['session']['stock_msg']),
++    'Delete recipe, log fails: error shown, nothing deleted', json_encode([$f, $r['session'] ?? null]));
++
++// 4b-3. An old recipe with the same ingredient twice (A 0.25 and A 0.15): both lines are logged
++[$r, $f, $l] = $form(1, ['ingredient_id' => ['@A', '@B'], 'quantity_per_portion' => ['0.3', '0.1'], 'yield_percent' => ['100', '80']], ['dup' => '1']);
++$safe($r, 'Same ingredient twice');
++check(($f['1A'] ?? null) === [0.3, 100.0, 1] && $l === [$logLine(1, 'A', '0.25', '0.3', ' (line 1)'), $logLine(1, 'A', '0.15', 'removed', ' (line 2)')],
++    'Same ingredient twice: line 1 0.25 kg -> 0.3 kg and line 2 0.15 kg -> removed, both logged', json_encode([$f, $l]));
++[$r, $f, $l] = $del(1, ['dup' => '1']);
++$safe($r, 'Same ingredient twice, deleted');
++check($l === [$logLine(1, 'A', '0.25', 'removed', ' (line 1)'), $logLine(1, 'A', '0.15', 'removed', ' (line 2)'), $logLine(1, 'B', '0.1', 'removed')],
++    'Same ingredient twice, recipe deleted: all three lines logged', json_encode($l));
+ [$r, $f, $l] = $form(2, ['ingredient_id' => [], 'quantity_per_portion' => [], 'yield_percent' => []]);
+ $safe($r, 'Recipe removed');
+ check(!isset($f['2A']) && !isset($f['2C']) && $l === [$logLine(2, 'A', '0.05', 'removed'), $logLine(2, 'C', '0.5', 'removed')]
+diff --git a/scripts/tests/stock_recipes_grid_child.php b/scripts/tests/stock_recipes_grid_child.php
+index 8f5b95e..83e64b1 100644
+--- a/scripts/tests/stock_recipes_grid_child.php
++++ b/scripts/tests/stock_recipes_grid_child.php
+@@ -10,6 +10,8 @@ if (PHP_SAPI !== 'cli') { http_response_code(403); exit("CLI only.\n"); }
+  *   view: GET (the parent keeps the HTML through cfg.dump_html)
+  *   grid: POST action=grid_save, rows_json from "rows" (JSON list; id "@1A" = Dish1's line for A, "@2C" = Dish2's for C)
+  *   form: POST action=save_recipe for dish "dish" (1|2) with the form's own arrays from "form" (ingredient "@A".."@C")
++ *   delete: POST action=delete_recipe for dish "dish" (1|2)
++ * dup=1: Dish1 also holds A 0.15 kg at 100 % on a third line (an old recipe with the same ingredient twice).
+  */
+ if ((string)($_POST['logfail'] ?? '') === '1') {
+     // Test only: the value change log cannot write. Defined before the page loads, so its require of
+@@ -52,6 +54,10 @@ foreach ([1 => [5000, ['A' => [0.25, 100], 'B' => [0.1, 80]]], 2 => [3000, ['A'
+         $pdo->prepare("INSERT INTO stock_recipe_ingredients (recipe_id, ingredient_id, quantity_per_portion, yield_percent) VALUES (?, ?, ?, ?)")->execute([$rid, $ing[$t], $q, $y]);
+         $ids['@' . $n . $t] = (int)$pdo->lastInsertId();
+     }
++    if ($n === 1 && (string)($_POST['dup'] ?? '') === '1') {
++        // An old recipe with the same ingredient twice: Dish1 also holds A 0.15 kg at 100 % on a later line.
++        $pdo->prepare("INSERT INTO stock_recipe_ingredients (recipe_id, ingredient_id, quantity_per_portion, yield_percent) VALUES (?, ?, 0.15, 100)")->execute([$rid, $ing['A']]);
++    }
+ }
+ 
+ chdir($root . '/admin');
+@@ -82,6 +88,13 @@ if ($sc === 'view') {
+     $_REQUEST = $_POST;
+     $_SERVER['REQUEST_METHOD'] = 'POST';
+     require $root . '/admin/stock-recipes.php';
++} elseif ($sc === 'delete') {
++    $n = (int)($_POST['dish'] ?? 1);
++    $_POST = ['csrf_token' => $csrfTok, 'action' => 'delete_recipe', 'menu_item_id' => (string)$dish[$n], 'menu_type' => $slug];
++    $_GET = [];
++    $_REQUEST = $_POST;
++    $_SERVER['REQUEST_METHOD'] = 'POST';
++    require $root . '/admin/stock-recipes.php';
+ } else {
+     echo "unknown scenario\n";
+ }
+diff --git a/scripts/tests/stock_wastage_grid.php b/scripts/tests/stock_wastage_grid.php
+index 6b476d6..bdc64e9 100644
+--- a/scripts/tests/stock_wastage_grid.php
++++ b/scripts/tests/stock_wastage_grid.php
+@@ -74,7 +74,26 @@ if (count($mine) === 4) {
+         ['id' => $mine['C']['id'], 'key' => 'q', 'old' => null, 'new' => 4.0],
+         ['id' => $mine['D']['id'], 'key' => 'q', 'old' => null, 'new' => null],
+     ]));
+-    $js = json_decode((string)shell_exec('node ' . escapeshellarg(__DIR__ . '/stock_wastage_grid_js.mjs') . ' ' . escapeshellarg($dump) . ' ' . escapeshellarg($chg) . ' 2>&1'), true);
++    // Half-cent estimate cases (LATER 20): the browser must round them as PHP's round() does.
++    $halfCases = [['q' => '1.005', 'cpu' => 1], ['q' => '0.5', 'cpu' => 2.01], ['q' => '1.115', 'cpu' => 1], ['q' => '3', 'cpu' => 0.335],
++        ['q' => '0.125', 'cpu' => 0.1], ['q' => '2.675', 'cpu' => 1], ['q' => '1.5', 'cpu' => 0.03], ['q' => '0.001', 'cpu' => 5]];
++    $halfFile = $tmp . '_half.json';
++    file_put_contents($halfFile, json_encode($halfCases));
++    $js = json_decode((string)shell_exec('node ' . escapeshellarg(__DIR__ . '/stock_wastage_grid_js.mjs') . ' ' . escapeshellarg($dump) . ' ' . escapeshellarg($chg) . ' ' . escapeshellarg($halfFile) . ' 2>&1'), true);
++    @unlink($halfFile);
++    $wantPer = [];
++    $wantCents = 0;
++    foreach ($halfCases as $hc) { $e = round((float)$hc['q'] * (float)$hc['cpu'], 2); $wantPer[] = number_format($e, 2, '.', ''); $wantCents += (int)round($e * 100); }
++    $gotPer = array_map(static fn($v) => number_format((float)$v, 2, '.', ''), (array)($js['half']['per'] ?? []));
++    check($gotPer === $wantPer && number_format((float)($js['half']['total'] ?? -1), 2, '.', '') === number_format($wantCents / 100, 2, '.', ''),
++        'Estimate: half cents rounded as PHP rounds them (1.005 -> 1.01, 2.675 -> 2.68), total = the lines as shown', json_encode([$gotPer, $wantPer, $js['half']['total'] ?? null]));
++    check(($js['lines'] ?? null) === ['Wastage date: 2026-11-28'], 'Review list shows the wastage date (LATER 16)', json_encode($js['lines'] ?? null));
++    $ic = (array)($js['invalidCase'] ?? []);
++    check(($ic['reviewOpened'] ?? true) === false && ($ic['shown'] ?? null) === ['list'] && (int)($ic['reported'] ?? 0) === 1,
++        'A row the browser refuses: no review list, List view shown for now, the browser\'s message (LATER 13)', json_encode($ic));
++    $dc = (array)($js['dupCase'] ?? []);
++    check(($dc['shown'] ?? null) === ['list'] && strpos((string)($dc['note'] ?? ''), 'same item is on two lines') !== false,
++        'The same item twice: List view for now through show(), not stored as the device\'s choice (LATER 15)', json_encode($dc));
+     check(is_array($js) && !empty($js['blockedFirst']) && count((array)($js['review'] ?? [])) === 3, 'Grid file: Save wastage opens the review list with the three lines first', json_encode($js));
+     check(!empty($js['sent']), 'Grid file: the review list\'s Save sends the form', json_encode($js));
+     $swap = [];
+diff --git a/scripts/tests/stock_wastage_grid_js.mjs b/scripts/tests/stock_wastage_grid_js.mjs
+index a8f2b6c..abd0842 100644
+--- a/scripts/tests/stock_wastage_grid_js.mjs
++++ b/scripts/tests/stock_wastage_grid_js.mjs
+@@ -51,8 +51,14 @@ const posted = () => {
+ 
+ const stub = (extra) => Object.assign({ hidden: true, isConnected: true, textContent: '', appendChild() {}, setAttribute() {}, removeAttribute() {} }, extra || {});
+ const clicks = [];
+-const form = stub({ addEventListener: (t, f) => { if (t === 'click') clicks.push(f); }, removeEventListener() {} });
+-const els = { wsGridHost: stub(), wsViewBar: stub(), wsGridNote: stub(), wastageForm: form, rows: rowsEl, wsGridData: stub({ textContent: m[1] }) };
++let invalid = false, reported = 0;
++const form = stub({ addEventListener: (t, f) => { if (t === 'click') clicks.push(f); }, removeEventListener() {},
++    checkValidity: () => !invalid, reportValidity: () => { reported++; return !invalid; } });
++const els = { wsGridHost: stub(), wsViewBar: stub(), wsGridNote: stub(), wastageForm: form, rows: rowsEl, wsGridData: stub({ textContent: m[1] }),
++    'wastage-recorded-date': stub({ value: '2026-11-28' }) };
++// The engine's pure logic (phpRound), loaded as the page loads it.
++const engine = (() => { const sb = { module: { exports: {} } }; vm.runInNewContext(readFileSync(join(root, 'admin/js/sheet-grid.js'), 'utf8'), sb); return sb.module.exports; })();
++const shown = []; // switches made with show(): for now only, never stored
+ let current = changes.slice();
+ const grid = { toolbar: stub(), getChanges: () => current.slice(), commit: () => true, clearChanges() { current = []; }, destroy() {},
+     setRows(rows) { grid.lastRows = rows; } };
+@@ -61,7 +67,9 @@ const reviews = [];
+ const reviewDom = { items: [], after: [], swap: false };
+ const timers = [];
+ const window = {
+-    RhSheetGrid: { create: (h, o) => { grid.lastRows = o.rows; return grid; }, viewSwitch: (k, cb) => { sw = cb; return { el: stub({ querySelector: () => null }), destroy() {} }; } },
++    RhSheetGrid: { create: (h, o) => { grid.lastRows = o.rows; return grid; }, logic: engine,
++        viewSwitch: (k, cb) => { sw = cb; return { el: stub({ querySelector: () => null }), destroy() {},
++            show: (v) => { shown.push(v); if (v === 'list') cb.onList(); else if (v === 'grid') cb.onGrid(); } }; } },
+     RhSheetReview: { open: (o) => {
+         reviews.push(o);
+         // The review list's shape as the shared list draws it: one item per change, then the list's parent.
+@@ -120,4 +128,27 @@ current = changes.slice();
+ press();
+ const swapped = { reviews: reviews.length, added: reviewDom.items.reduce((n, it) => n + it.added.length, 0) + reviewDom.after.length };
+ const pure = window.RhStockWastageGrid._estimate([{ q: '0.333', cpu: 1.005 }, { q: '1', cpu: 0.005 }, { q: '2.5', cpu: 'x' }]);
+-console.log(JSON.stringify({ blockedFirst: first.prevented, review, sent: sentAgain, post, listRows, back, estimates, totals, pure, swapped }));
++// argv[4] (optional): [{q, cpu}] half-cent cases; the parent checks them against PHP's round().
++const halfCases = process.argv[4] ? JSON.parse(readFileSync(process.argv[4], 'utf8')) : [];
++const half = window.RhStockWastageGrid._estimate(halfCases);
++const lines = reviews.length ? reviews[0].lines : null;
++
++// A row the browser refuses (hidden behind the grid): no review list, List view shown for now, the browser's message.
++const shownBefore = shown.length;
++current = changes.slice();
++invalid = true;
++const nReviews = reviews.length;
++press();
++const invalidCase = { reviewOpened: reviews.length > nReviews, shown: shown.slice(shownBefore), reported };
++invalid = false;
++
++// The same item on two typed lines: List view stays for now (show), never stored.
++sw.onList();
++while (rowsEl.children.length) rowsEl.children.pop();
++const someId = String(data.rows[0].id);
++addRow(); rowsEl.children[0].f['select[name="ingredient_id[]"]'].value = someId; rowsEl.children[0].f['input[name="quantity[]"]'].value = '1';
++addRow(); rowsEl.children[1].f['select[name="ingredient_id[]"]'].value = someId; rowsEl.children[1].f['input[name="quantity[]"]'].value = '2';
++const shownBeforeDup = shown.length;
++sw.onGrid();
++const dupCase = { shown: shown.slice(shownBeforeDup), note: els.wsGridNote.textContent };
++console.log(JSON.stringify({ blockedFirst: first.prevented, review, sent: sentAgain, post, listRows, back, estimates, totals, pure, swapped, half, lines, invalidCase, dupCase }));
+diff --git a/scripts/tests/value_change_log.php b/scripts/tests/value_change_log.php
+index a32b04e..be99659 100644
+--- a/scripts/tests/value_change_log.php
++++ b/scripts/tests/value_change_log.php
+@@ -127,6 +127,24 @@ check(!$threw && $c === ['written' => 0, 'same' => 0, 'failed' => 2], 'a sink th
+ $c = rh_value_log_record(null, [$changes[0]], ['id' => 1, 'username' => 'a']);
+ check($c === ['written' => 0, 'same' => 0, 'failed' => 1], 'no database and no sink: failed, never throws', json_encode($c));
+ check(rh_value_log_record(null, [], [], $sink) === ['written' => 0, 'same' => 0, 'failed' => 0], 'no changes: all zero');
++// ---- decimals and unit (LATER round 2026-11-30): old and new at the column's dp, the unit after numbers only ----
++$rows = [];
++$c = rh_value_log_record(null, [
++    ['page' => $pg, 'item' => 'Gin', 'id' => 3, 'field' => 'Unit cost', 'old' => '0.0130', 'new' => '0.0200', 'kind' => 'number', 'decimals' => 4],
++    ['page' => $pg, 'item' => 'Gin', 'id' => 3, 'field' => 'Unit cost', 'old' => '0.013', 'new' => '0.0130', 'kind' => 'number', 'decimals' => 4],
++    ['page' => $pg, 'item' => 'Soup', 'id' => 4, 'field' => 'Amount of Milk', 'old' => '0.25', 'new' => '0.3', 'kind' => 'number', 'unit' => 'L'],
++    ['page' => $pg, 'item' => 'Soup', 'id' => 4, 'field' => 'Amount of Salt', 'old' => '0.005', 'new' => 'removed', 'kind' => 'number', 'unit' => 'kg', 'decimals' => 6],
++    ['page' => $pg, 'item' => 'Soup', 'id' => 4, 'field' => 'Amount of Oil', 'old' => 'none', 'new' => '0.01255', 'kind' => 'number', 'unit' => 'L;x=y', 'decimals' => 4],
++], ['id' => 1, 'username' => 'a'], $sink);
++check($c === ['written' => 4, 'same' => 1, 'failed' => 0], 'decimals: 0.013 vs 0.0130 is still no change', json_encode($c));
++check(str_ends_with((string)($rows[0][3] ?? ''), 'old=0.0130; new=0.0200'), 'decimals 4: "0.0130" stays "0.0130", not "0.013"', (string)($rows[0][3] ?? ''));
++check(str_ends_with((string)($rows[1][3] ?? ''), 'old=0.25 L; new=0.3 L'), 'unit after both numbers: "0.25 L -> 0.3 L"', (string)($rows[1][3] ?? ''));
++check(str_ends_with((string)($rows[2][3] ?? ''), 'old=0.005000 kg; new=removed'), 'unit and dp on the number only, never on "removed"', (string)($rows[2][3] ?? ''));
++check(str_ends_with((string)($rows[3][3] ?? ''), 'old=none; new=0.01255 L x y'), 'more decimals than asked are kept; ; and = in a unit are made plain', (string)($rows[3][3] ?? ''));
++check(rh_value_log_parse((string)($rows[3][3] ?? ''))['new'] === '0.01255 L x y', 'a unit never breaks the read-back');
++check(rh_value_log_sentence((string)($rows[1][3] ?? '')) === 'Changed Soup Amount of Milk from 0.25 L to 0.3 L', 'sentence shows the unit', rh_value_log_sentence((string)($rows[1][3] ?? '')));
++check(rh_value_log_details($pg, 'X', 1, 'P', '8500', '9000', 'money', ['decimals' => 4, 'unit' => 'MK']) === rh_value_log_details($pg, 'X', 1, 'P', '8500', '9000', 'money'), 'money ignores decimals and unit (always 2 dp)');
++
+ $src = (string)file_get_contents($root . '/admin/includes/value-change-log.php');
+ check(preg_match('/->(beginTransaction|commit|rollBack)\s*\(/', $src) === 0, 'the helper never begins, commits or rolls back a transaction');
+ 
