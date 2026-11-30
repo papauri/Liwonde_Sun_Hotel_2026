@@ -22,6 +22,8 @@ Deeper trackers to read next:
 - Checked: php -l, qa-auditor PASS, headless browser at 1400/1000/390 with 12 seeded ZZTEST-SO orders on the Liwonde
   test DB (removed after). LATER: "% vs yesterday" dropped (Yesterday figures kept); card_manual/card_pos links and
   "Sales paid at the till" amount dropped from the cards; health issues 2..N only on hover.
+- Follow-up (owner, same day) Liwonde 082e87e / Rosalyn's b4c808f: Items popup amounts with thousands commas
+  (2,500.00, currency in the heading), quantities without trailing zeros, fixed aligned columns. qa-auditor PASS.
 
 ## Shipped 2026-11-29: Assistant reads Google's prices again (owner PATCH, profile Claude) - Liwonde 1ae0009 / Rosalyn's 5d76873
 - Fault: "Google's price page could not be read today" every day since 2026-11-20; no `ai_price_page_google` row ever saved.
