@@ -1,7 +1,7 @@
 # STATUS: Liwonde Sun Hotel 2026 (hotel PMS / HMS)
 
 **Read this first.** Any agent (Claude, Cline, another provider) should be able to continue from this file alone. Keep it
-current during work. Last updated: **2026-11-29**.
+current during work. Last updated: **2026-11-30**.
 
 This repo is a fork of the Rosalyn's platform (`../Rosalyns-hotel-2026`): most fixes go into both repos with the same
 commit message.
@@ -11,6 +11,17 @@ Deeper trackers to read next:
 - `.claude/PROJECT_CONTEXT.md`
 - `.claude/BUILD_PLAN.md`
 - Rosalyn's `.claude/TASKS.md`, the live task tracker shared by both hotels
+
+## Shipped 2026-11-30: Orders & Tabs decluttered + Items popup fault (owner request, profile Claude) - Liwonde ad3e789 / Rosalyn's 487311b
+- Fault: Recent orders > Items said "Could not load order items". Likely cause (proved in code, not yet seen on live
+  data): an item note with a bad character made json_encode fail, so the reply was empty. The endpoint now always
+  answers JSON (bad characters replaced), and the popup names the real problem (session expired / HTTP status).
+- Layout: short shift cards with detail in "?" tips (refund payouts + expected after payouts kept there), duplicate
+  Insights cards removed, inline styles -> so-* classes, Recent orders paged 10/25/50/All, single-line rows,
+  sticky Actions. Resumes the half-built work of session 8ba2322e (2026-11-29).
+- Checked: php -l, qa-auditor PASS, headless browser at 1400/1000/390 with 12 seeded ZZTEST-SO orders on the Liwonde
+  test DB (removed after). LATER: "% vs yesterday" dropped (Yesterday figures kept); card_manual/card_pos links and
+  "Sales paid at the till" amount dropped from the cards; health issues 2..N only on hover.
 
 ## Shipped 2026-11-29: Assistant reads Google's prices again (owner PATCH, profile Claude) - Liwonde 1ae0009 / Rosalyn's 5d76873
 - Fault: "Google's price page could not be read today" every day since 2026-11-20; no `ai_price_page_google` row ever saved.
