@@ -12,6 +12,15 @@ Deeper trackers to read next:
 - `.claude/BUILD_PLAN.md`
 - Rosalyn's `.claude/TASKS.md`, the live task tracker shared by both hotels
 
+## Shipped 2026-12-02: Orders & Tabs Items popup + hourly hour labels (owner PATCH, profile Claude) - Liwonde 22b0174 / Rosalyn's ca96a02
+- Items popup failed ("The items could not be shown. Refresh the page") after in-place navigation: admin-spa.js runs each
+  inline script in its own wrapper and only re-exports functions, so `var REVIEW_CURRENCY` (first block) was not visible
+  to renderOrderItems (second block). Now uses SO_CUR. Regression from ad3e789 (2026-11-30). Order data was fine
+  (Rosalyn's ORD-20261201-001: 9 lines, read-only check). Hourly Activity hour labels sat on top of the bars; now below.
+- Review PASS (Opus); headless check of the SPA path + simulated chart. Owner: deploy to see it live.
+- LATER: other pages may read a plain `var` across script blocks the same way (sweep admin pages); with 24 hour slots on
+  a narrow screen the hour labels can touch.
+
 ## Shipped 2026-12-02: sync-log LATER fixes (owner "yes fix", profile ClaudeWorkTwo) - Liwonde 8ef76a1 / Rosalyn's 7f53d8e
 - ai_review_engine_test no longer fails on days with a cached bookings review (test isolates them in its rolled-back
   transaction; the engine was right). Assistant guide reads, how-to and page help show each long section once; the FAQ
