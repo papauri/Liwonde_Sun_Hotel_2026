@@ -12,14 +12,24 @@ Deeper trackers to read next:
 - `.claude/BUILD_PLAN.md`
 - Rosalyn's `.claude/TASKS.md`, the live task tracker shared by both hotels
 
+## Shipped 2026-12-02: lifecycle page items + 24-hour chart + in-place navigation sweep (owner PATCH, profile Claude) - Liwonde 1e15ea5 / Rosalyn's 856d191
+- Order Lifecycle page (full page, not the popup) showed N blank item rows: admin-header.php's sidebar loop used `$items`
+  in the page's global scope and overwrote the order lines. Header loop variables renamed `$_nav_*` (fixes every page).
+- Hourly Activity Today now shows all 24 hours in trading-day order (empty hours as gaps) so peaks stand out; labels fit
+  at 390px.
+- Sweep (script over every admin page for plain vars read across script blocks / inline handlers / js files): 2 real
+  hits fixed: stock-orders `_reviewFormId` (Run Reconciliation did nothing after in-place navigation) and
+  individual-rooms `_irCombos` (row menu "edit joined room"). Other hits were false positives (typeof-guarded, strings).
+- Review PASS (Opus); headless check on the Liwonde test DB with 3 temporary orders (removed after). Owner: deploy.
+- LATER: 24 hour bars are narrow tap targets on a tablet (accepted: owner asked for all 24 hours).
+
 ## Shipped 2026-12-02: Orders & Tabs Items popup + hourly hour labels (owner PATCH, profile Claude) - Liwonde 22b0174 / Rosalyn's ca96a02
 - Items popup failed ("The items could not be shown. Refresh the page") after in-place navigation: admin-spa.js runs each
   inline script in its own wrapper and only re-exports functions, so `var REVIEW_CURRENCY` (first block) was not visible
   to renderOrderItems (second block). Now uses SO_CUR. Regression from ad3e789 (2026-11-30). Order data was fine
   (Rosalyn's ORD-20261201-001: 9 lines, read-only check). Hourly Activity hour labels sat on top of the bars; now below.
 - Review PASS (Opus); headless check of the SPA path + simulated chart. Owner: deploy to see it live.
-- LATER: other pages may read a plain `var` across script blocks the same way (sweep admin pages); with 24 hour slots on
-  a narrow screen the hour labels can touch.
+- Both LATER lines done in the entry above (sweep + 24-hour labels).
 
 ## Shipped 2026-12-02: sync-log LATER fixes (owner "yes fix", profile ClaudeWorkTwo) - Liwonde 8ef76a1 / Rosalyn's 7f53d8e
 - ai_review_engine_test no longer fails on days with a cached bookings review (test isolates them in its rolled-back
