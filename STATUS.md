@@ -12,6 +12,13 @@ Deeper trackers to read next:
 - `.claude/BUILD_PLAN.md`
 - Rosalyn's `.claude/TASKS.md`, the live task tracker shared by both hotels
 
+## Shipped 2026-12-02: sync-log LATER fixes (owner "yes fix", profile ClaudeWorkTwo) - Liwonde 8ef76a1 / Rosalyn's 7f53d8e
+- ai_review_engine_test no longer fails on days with a cached bookings review (test isolates them in its rolled-back
+  transaction; the engine was right). Assistant guide reads, how-to and page help show each long section once; the FAQ
+  list keeps "How to block a room" and lists split sections once. Guide search scores who/why like a heading match.
+- Review PASS (Opus), its three follow-ups fixed in one round. ai_review_engine_test 115/0, help_map 1641/0,
+  ai_assistant_test LATER_1201 250/0, SYNC_1201 242/0, SYNC 293/0. GUIDES_AI_SYNC.md Pending is now empty.
+
 ## Shipped 2026-12-02: every open sync-log item cleared (owner "Dont leave anything out", profile ClaudeWorkTwo) - Liwonde 666c0e8 / Rosalyn's 34f5232
 - Quick Modify refuses a save when someone else changed the booking since the window opened (Edit Booking's message;
   includes/booking-stale-edit.php). The Assistant's Change booking card sends the same check and is replaced if the
