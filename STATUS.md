@@ -1,7 +1,7 @@
 # STATUS: Liwonde Sun Hotel 2026 (hotel PMS / HMS)
 
 **Read this first.** Any agent (Claude, Cline, another provider) should be able to continue from this file alone. Keep it
-current during work. Last updated: **2026-12-01**.
+current during work. Last updated: **2026-12-02**.
 
 This repo is a fork of the Rosalyn's platform (`../Rosalyns-hotel-2026`): most fixes go into both repos with the same
 commit message.
@@ -11,6 +11,22 @@ Deeper trackers to read next:
 - `.claude/PROJECT_CONTEXT.md`
 - `.claude/BUILD_PLAN.md`
 - Rosalyn's `.claude/TASKS.md`, the live task tracker shared by both hotels
+
+## Shipped 2026-12-02: every open sync-log item cleared (owner "Dont leave anything out", profile ClaudeWorkTwo) - Liwonde 666c0e8 / Rosalyn's 34f5232
+- Quick Modify refuses a save when someone else changed the booking since the window opened (Edit Booking's message;
+  includes/booking-stale-edit.php). The Assistant's Change booking card sends the same check and is replaced if the
+  booking changed after the card was made.
+- Assistant: expired vs cancelled wording + typed reason, "Is Milk expired", "when did X pay" lists payments, pre-arrival
+  days from the job's settings, rh_dec_base leaves out credit-note payments (= End of Day received on 9 test days),
+  Reactivate, menu price changes, bookings made online today, import "Did you mean".
+- Guide search: sections were cut at 4000 characters (49 never searchable); now split + bullets indexed. Guides 07, 18,
+  23, faq.
+- Manager Guides: owner 2026-12-01 allows 3 pages; every left-out fact added (Stock, Bookings, Money and End of Day, Staff
+  and Permissions, Housekeeping and Maintenance now 3 pages). Rule wording updated in CLAUDE.md, manager-guides-lead.md,
+  GUIDES_AI_SYNC.md (both repos).
+- Review PASS (Opus). Tests: stale_edit_pages 138/0, stale_edit_test 38/0, ai_assistant_test LATER_1201 244/0,
+  SYNC_1201 242/0, SYNC 293/0. Three new LATER lines in GUIDES_AI_SYNC.md Pending (review engine test on current data,
+  guide-section read repeats bullets, guide search rank for "who cancelled").
 
 ## Checked 2026-12-02: POS + Restaurant orders audit (owner question, read-only, profile Claude) - no code change
 - dept-restaurant-lead found no faults: totals/VAT/splits/change, room-service folio posting, void/cancel/refund money +
