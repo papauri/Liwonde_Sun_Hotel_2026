@@ -12,6 +12,17 @@ Deeper trackers to read next:
 - `.claude/BUILD_PLAN.md`
 - Rosalyn's `.claude/TASKS.md`, the live task tracker shared by both hotels
 
+## Shipped 2026-12-01: Import "Did you mean" is blocking + shows when raised only at commit (owner PATCH, profile Claude) - Liwonde 630d7ca + 0ba19bb / Rosalyn's 7f24f10 + 1736863
+- 630d7ca: "Did you mean <existing stock item>?" (includes/import/crosscheck.php, resolve.php) must be answered before
+  Import; unanswered it had created a duplicate item (rehearsal: "Kuche-Kuche" beside "Kuchekuche").
+- 0ba19bb: a near-name item added after the review made the commit refuse with no question on screen. The refused commit
+  (includes/import/commit-stock.php) now drops the stored reading so the screen reads the file again and shows the new
+  question; answers are kept.
+- Tests (import_stock_child.php, 5 "late typo" cases): import_stock_test 327/1, import_stock_8c 32/7 (both: the old
+  "opening count" expectations, Liwonde now files regular counts), import_drink_prices 162/0, import_engine_test 714/1
+  (5,000-item speed timing 22-26 s on a loaded laptop; analyse code untouched). qa-auditor PASS.
+- LATER: the "answers kept" test only checks answers_json is not null; fix the stale opening-count test expectations.
+
 ## Shipped 2026-12-01: Guides + Assistant + Manager Guides sync (owner prompted, profile ClaudeWorkTwo) - Liwonde daab98f / Rosalyn's f3d37ac
 - All 2026-11-26..30 Pending entries (plus the guest-booking G-A/G-B/G-C entries that had been misfiled under Synced
   2026-11-25) moved to "Synced 2026-12-01" in .claude/GUIDES_AI_SYNC.md (identical in both repos). LATER lines and the
