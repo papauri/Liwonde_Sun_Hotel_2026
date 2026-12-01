@@ -1,7 +1,7 @@
 # STATUS: Liwonde Sun Hotel 2026 (hotel PMS / HMS)
 
 **Read this first.** Any agent (Claude, Cline, another provider) should be able to continue from this file alone. Keep it
-current during work. Last updated: **2026-11-30**.
+current during work. Last updated: **2026-12-01**.
 
 This repo is a fork of the Rosalyn's platform (`../Rosalyns-hotel-2026`): most fixes go into both repos with the same
 commit message.
@@ -11,6 +11,19 @@ Deeper trackers to read next:
 - `.claude/PROJECT_CONTEXT.md`
 - `.claude/BUILD_PLAN.md`
 - Rosalyn's `.claude/TASKS.md`, the live task tracker shared by both hotels
+
+## Shipped 2026-12-01: Guides + Assistant + Manager Guides sync (owner prompted, profile ClaudeWorkTwo) - Liwonde daab98f / Rosalyn's f3d37ac
+- All 2026-11-26..30 Pending entries (plus the guest-booking G-A/G-B/G-C entries that had been misfiled under Synced
+  2026-11-25) moved to "Synced 2026-12-01" in .claude/GUIDES_AI_SYNC.md (identical in both repos). LATER lines and the
+  open Receipt Email "Suggest wording" decision stay Pending, with three new LATER lines from this sync.
+- Guides 01, 06, 07, 08, 09, 10, 13, 14, 17, 21, 22, 99, faq. Guide 99's Section Headers hero-badge icon line is
+  Liwonde-only (not ported). Assistant: value_change counted like setting_change + "who changed the price of X";
+  room type change card asks "I have told the guest" before sending package_ack (a replaced card asks again).
+- Review (Opus, qa-auditor stand-in): one blocker (replaced card kept the old Yes), fixed once with a test.
+  AI_TEST_SYNC_1201_ONLY 242/0, AI_TEST_SYNC_ONLY 293/0 (full ai_assistant_test not run: memory).
+- Manager Guides: Housekeeping and Maintenance, Bookings, Stock, Money and End of Day, Staff and Permissions rebuilt
+  (2 pages each; left-out list in GUIDES_AI_SYNC.md Pending). Stock and Staff and Permissions page 1 are within a few
+  px of the limit.
 
 ## Shipped 2026-11-30: Orders & Tabs decluttered + Items popup fault (owner request, profile Claude) - Liwonde ad3e789 / Rosalyn's 487311b
 - Fault: Recent orders > Items said "Could not load order items". Likely cause (proved in code, not yet seen on live
