@@ -12,6 +12,15 @@ Deeper trackers to read next:
 - `.claude/BUILD_PLAN.md`
 - Rosalyn's `.claude/TASKS.md`, the live task tracker shared by both hotels
 
+## Checked 2026-12-02: POS + Restaurant orders audit (owner question, read-only, profile Claude) - no code change
+- dept-restaurant-lead found no faults: totals/VAT/splits/change, room-service folio posting, void/cancel/refund money +
+  stock once, drink servings, shift close/Z, KDS/BDS/CDS flow, double press / two tills / offline replay, permissions.
+- Tests at Liwonde: pos_kds_step9 77/0, pos_drink_servings 34/0, refund_vat_pos 38/0, stock_pos_restore_8c 177/0,
+  linked_rooms 127/0, menu_room_service 23/0, pos_lock_order_14 9/0, pos_kds_stock_accounting 220/0 (+ smoke 50/0).
+- LATER (test tool only): pos_kds_stock_accounting cleanup leaves the nested smoke test's "86 restore" pair (2
+  stock_adjustments rows, net 0, + 1 stock_batch_deductions row, order 8338) so it keeps its state file in %TEMP% and the
+  next run asks for --cleanup-only; same leftover pattern as the Nov 29 run.
+
 ## Shipped 2026-12-01: Import "Did you mean" is blocking + shows when raised only at commit (owner PATCH, profile Claude) - Liwonde 630d7ca + 0ba19bb / Rosalyn's 7f24f10 + 1736863
 - 630d7ca: "Did you mean <existing stock item>?" (includes/import/crosscheck.php, resolve.php) must be answered before
   Import; unanswered it had created a duplicate item (rehearsal: "Kuche-Kuche" beside "Kuchekuche").
