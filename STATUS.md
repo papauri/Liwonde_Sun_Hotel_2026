@@ -12,6 +12,16 @@ Deeper trackers to read next:
 - `.claude/BUILD_PLAN.md`
 - Rosalyn's `.claude/TASKS.md`, the live task tracker shared by both hotels
 
+## Shipped 2026-12-02: Products screen keeps the stock link on rename / category move (owner PATCH, profile Claude) - Liwonde e9cdd39 / Rosalyn's 9d38dca
+- Only for presets with the restaurant off (Menu Management shows "Products"; not used by either hotel today). Moving a
+  product to another category left its stock link on the old category slug: sales took nothing off, and rename + move
+  in one save made a second stock item at 0. The link now moves with the product (never two links), and a move is
+  refused while the product is on an open order (same rule as the restaurant menu).
+- Test `php scripts/tests/product_mode_stock_link.php` 16/16 (6 fail on the old code). Review PASS (Opus). Owner: deploy.
+- LATER: open-order check runs before the transaction (same small race as the restaurant menu); an old unused link is
+  left on the previous category when the new one already had a link; a product whose category row is missing still
+  makes a new stock item on rename (was so before).
+
 ## Shipped 2026-12-02: lifecycle page items + 24-hour chart + in-place navigation sweep (owner PATCH, profile Claude) - Liwonde 1e15ea5 / Rosalyn's 856d191
 - Order Lifecycle page (full page, not the popup) showed N blank item rows: admin-header.php's sidebar loop used `$items`
   in the page's global scope and overwrote the order lines. Header loop variables renamed `$_nav_*` (fixes every page).
