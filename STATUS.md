@@ -12,6 +12,19 @@ Deeper trackers to read next:
 - `.claude/BUILD_PLAN.md`
 - Rosalyn's `.claude/TASKS.md`, the live task tracker shared by both hotels
 
+## Shipped 2026-12-03: till barcode scanning quick and exact (owner PATCH "I want barcode scanning to work efficiently", profile Claude) - commit "POS barcode scanning" in both repos
+- admin/pos.php only (browser JS). Handheld scanner: listener runs first (capture), so the scan's Enter no longer adds a
+  focused tile again or presses a focused button (the first scan used to switch the scanner off); scanning works from
+  the menu search box (box put back); a scan into the Assign Barcode box no longer goes into the sale, Enter there saves.
+  Camera: one decode at a time (a slow decoder added the item twice), same label again only after ~1 s out of view (a
+  held label was re-added every 2.2 s), next item after 0.5 s (was 2.2 s); scan list cards show 86'd / other mode /
+  unknown as warnings, one card per item. Camera cart + at the stock limit: "(no stock on record: ask a manager)".
+- Test: scripts/tests/pos_barcode_scan_check.mjs (headless, Liwonde, no DB writes) 25/25 at 1400 and 390; HEAD failed 12.
+  Review PASS (Opus qa-auditor). Owner: deploy.
+- LATER: camera remembers one code only: two codes in view, or one label read as UPC-A on some frames and EAN-13 on
+  others, can still re-add a held item about every second (was every 2.2 s); fix = per-code last-seen + posBarcodeMatches.
+  Auto-close 3 s after a scan (Keep open unticked) is not tied to the session: close + reopen within 3 s closes the new
+  one (old). In the search box a 3+ character all-fast burst + fast Enter counts as a scan (box restored, nothing lost).
 ## Docs catch-up 2026-12-03 (owner: "Lets update all this", profile Claude) - commit "Docs catch-up 2026-12-03" in both repos
 - Lines below were missing: the sessions that shipped them could not edit STATUS.md / GUIDES_AI_SYNC.md (other profiles
   held them) and asked on the board. Added now, guides updated, sync log entries recorded as done.
