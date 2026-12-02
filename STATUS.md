@@ -12,6 +12,19 @@ Deeper trackers to read next:
 - `.claude/BUILD_PLAN.md`
 - Rosalyn's `.claude/TASKS.md`, the live task tracker shared by both hotels
 
+## In progress 2026-12-03: Report a problem + licence terms + What's new / notices (owner FEATURE, profile Claude, panel session 07f4b39a) - UNCOMMITTED in Liwonde
+- Contract: `msp-control-panel/.claude/SPEC_2026-12-03_report-terms-whatsnew.md` (sections 1, 2, 3, 6). Panel side built in
+  parallel by the same session.
+- Hotel side built (not committed, review + browser check pending): new `includes/licence-extras.php` (pure readers +
+  page parts), `admin/report-problem.php`, `scripts/tests/licence_extras.php` (pure, 114/0); changed `includes/licence.php`
+  (loads extras, terms settings on the write list, `terms_accepted` in the check-in), `admin/licence.php` (accept_terms
+  action, Licence terms section, What's new under About), `admin/includes/admin-header.php` (error buffer, extras,
+  phone-menu link), `admin/includes/admin-footer.php` (Report a problem link), `admin/includes/staff-activity-lib.php`
+  (labels for licence_terms / problem_report). No migration; settings
+  `licence_terms_accepted_version/_by/_at`.
+- Next: qa review, browser check, commit, port to Rosalyn's. Known: in read-only / locked licence states the guard
+  refuses the report POST (guard not changed).
+
 ## Shipped 2026-12-03 (4): supplier details + version controlled from the MSP control panel (owner, profile Claude) - commit "System info from the control panel" in both repos
 - Owner 2026-12-03: support@promanaged-it.com, sales@promanaged-it.com, NO telephone numbers; supplier details AND the
   version are controlled from the MSP control panel DB. `rh_system_info()` (includes/system-info.php) reads optional

@@ -39,6 +39,19 @@ when prompted."
   instead of "your system provider". Guides: the Licence guide (if any) + FAQ "which version am I on / who do I call".
   Assistant: "what version is this / who supports this system" -> RH_SYSTEM_VERSION + rh_system_support_words().
 
+- 2026-12-03 Report a problem, licence terms, What's new + notices from the control panel (owner FEATURE; Liwonde
+  uncommitted, then Rosalyn's port). All controlled from the MSP control panel (includes/licence-extras.php). Staff SEE:
+  "Report a problem" in the footer and the phone menu when the panel switches it on (all staff, or managers and
+  administrators only): new page report-problem.php (subject + what happened; page, browser, user, version and recent
+  script errors attached; "Sent. Reference #N." or a failure naming the support email; 5 per person per hour).
+  Administrators only: a "Licence terms" window on staff pages when new terms are published (Accept on behalf of the
+  business, or Later for this session; nothing is ever blocked); Licence page has a "Licence terms" section (version,
+  accepted by/when, full text, Accept) and "What's new in <version>" under About this system. Everyone: a "What's new
+  in <version>" card once per browser per version, and up to 3 closable notices at the top of staff pages. Guides:
+  Licence guide (terms, What's new) + a short "Report a problem" section + FAQ "how do I report a fault". Assistant:
+  "how do I report a problem" -> footer link (if switched on), else the support email from rh_system_info(); settings
+  keys licence_terms_accepted_version / _by / _at.
+
 ## Done 2026-12-03 (2) (owner: "Write them now and fix the small gaps"; commits "POS barcode scanning" + "Barcode scanning gaps + Selling by barcode guides" in both repos)
 
 - 2026-12-03 Till barcode scanning quick and exact (Liwonde 9c368d5 / Rosalyn's a5803ab) + gap fixes (same day): staff
