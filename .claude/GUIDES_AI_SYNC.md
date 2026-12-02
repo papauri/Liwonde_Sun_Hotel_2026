@@ -33,6 +33,12 @@ when prompted."
   stock item at 0. Guides: the Products/retail section (if any) can add the open-order rule. Assistant: no overlap
   (stock_recipes.menu_type now follows the category slug on the Products screen too, as it already did on the menu).
 
+- 2026-12-03 About this system: supplier, version, licence notices (owner FEATURE; commit "About this system: supplier,
+  version, licence notices" in both repos). Staff SEE: footer "System by ProManaged IT · Version 2026.12.1" on every
+  staff page; Licence page (admins) has an "About this system" panel; licence/trial messages say "contact ProManaged IT"
+  instead of "your system provider". Guides: the Licence guide (if any) + FAQ "which version am I on / who do I call".
+  Assistant: "what version is this / who supports this system" -> RH_SYSTEM_VERSION + rh_system_support_words().
+
 ## Done 2026-12-03 (2) (owner: "Write them now and fix the small gaps"; commits "POS barcode scanning" + "Barcode scanning gaps + Selling by barcode guides" in both repos)
 
 - 2026-12-03 Till barcode scanning quick and exact (Liwonde 9c368d5 / Rosalyn's a5803ab) + gap fixes (same day): staff

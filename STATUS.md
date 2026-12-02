@@ -12,6 +12,20 @@ Deeper trackers to read next:
 - `.claude/BUILD_PLAN.md`
 - Rosalyn's `.claude/TASKS.md`, the live task tracker shared by both hotels
 
+## Shipped 2026-12-03 (3): supplier, support contact and version shown (owner FEATURE "build whatever you can without breaking anything", profile Claude) - commit "About this system: supplier, version, licence notices" in both repos
+- THE VERSION NUMBER: `includes/system-info.php` (RH_SYSTEM_VERSION, now 2026.12.1, + RH_SYSTEM_RELEASED). Raise it once
+  per release, in Liwonde; the port copies it to Rosalyn's. Support email / phone / hours are EMPTY there until the owner
+  gives them (empty = not shown). Not editable from Settings on purpose.
+- Staff footer on every page: "System by ProManaged IT · Version 2026.12.1". Licence page: new "About this system"
+  panel (supplier, version, licence contact, support rows when filled, website, copyright, other software + licences).
+- Licence / trial / view-only messages: "contact your system provider" fallback is now "contact ProManaged IT (email,
+  phone)" from system-info.php; a contact sent by the licence panel still wins.
+- New root files: LICENSE (proprietary notice, owner to have a lawyer check) and THIRD-PARTY-NOTICES.md (PHPMailer
+  LGPL 2.1, TCPDF LGPL 3.0, Font Awesome, flatpickr, Google Fonts). Keep it and the Licence page list in step.
+- Tests: licence_client 247/0, view_only 93/0, headless check licence page + footer at 1280 and 390. Review qa-auditor.
+- Not built (owner decision or content needed): Report a problem button, licence terms acceptance, What's new after
+  an update, full data export on exit, guest-site terms and conditions page, data processing agreement.
+
 ## Shipped 2026-12-03 (2): barcode scanning gaps fixed + "Selling by barcode" guides (owner "Write them now and fix the small gaps", profile Claude) - commit "Barcode scanning gaps + Selling by barcode guides" in both repos
 - admin/pos.php (browser JS): the three LATER lines below are fixed. Camera: every code it has taken is tracked by
   finished decodes (counts again only after missing from 3 decodes in a row and 1 s of scanning; lookup time not
