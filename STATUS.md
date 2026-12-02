@@ -12,6 +12,17 @@ Deeper trackers to read next:
 - `.claude/BUILD_PLAN.md`
 - Rosalyn's `.claude/TASKS.md`, the live task tracker shared by both hotels
 
+## Shipped 2026-12-03 (2): barcode scanning gaps fixed + "Selling by barcode" guides (owner "Write them now and fix the small gaps", profile Claude) - commit "Barcode scanning gaps + Selling by barcode guides" in both repos
+- admin/pos.php (browser JS): the three LATER lines below are fixed. Camera: every code it has taken is tracked by
+  finished decodes (counts again only after missing from 3 decodes in a row and 1 s of scanning; lookup time not
+  counted), so two codes on a package, a label read as UPC-A/EAN-13 in turns, or a slow lookup no longer re-add a held
+  item. Auto-close is tied to its camera session and to Keep open. Menu search box: a scan needs 6+ characters (one
+  late key allowed), so a quick typist's short word + Enter stays a search.
+- Guides: docs/guides/01-pos-till.html #barcode + 3 Problems rows; faq.html 2 questions; Manager Guide POS (OneDrive
+  Manager Guides, not in git) page 3 "Selling by barcode", PDF rebuilt (8 pages). Manager Guides README not updated
+  (logged in GUIDES_AI_SYNC.md).
+- Test: scripts/tests/pos_barcode_scan_check.mjs now T1-T17 (+T15b/c, T16b), 3 runs each at 1400 and 390: all passed;
+  the new checks fail on 9c368d5. Reviews: qa-auditor (Opus) code, qa-quick guides. Owner: deploy.
 ## Shipped 2026-12-03: till barcode scanning quick and exact (owner PATCH "I want barcode scanning to work efficiently", profile Claude) - commit "POS barcode scanning" in both repos
 - admin/pos.php only (browser JS). Handheld scanner: listener runs first (capture), so the scan's Enter no longer adds a
   focused tile again or presses a focused button (the first scan used to switch the scanner off); scanning works from
