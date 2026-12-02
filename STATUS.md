@@ -12,6 +12,16 @@ Deeper trackers to read next:
 - `.claude/BUILD_PLAN.md`
 - Rosalyn's `.claude/TASKS.md`, the live task tracker shared by both hotels
 
+## Shipped 2026-12-03 (4): supplier details + version controlled from the MSP control panel (owner, profile Claude) - commit "System info from the control panel" in both repos
+- Owner 2026-12-03: support@promanaged-it.com, sales@promanaged-it.com, NO telephone numbers; supplier details AND the
+  version are controlled from the MSP control panel DB. `rh_system_info()` (includes/system-info.php) reads optional
+  signed-licence fields `system_version`, `system_released`, `vendor{name,website,support_email,sales_email,phone,
+  support_hours}`; the constants are the fallback. Licence page shows a Sales email row. Tests licence_client 251/0.
+- Panel side not built: handover `msp-control-panel/.claude/HANDOVER_2026-12-03_hotel-about-version.md` (payload
+  contract + Report a problem, licence terms acceptance, What's new: all panel-controlled, owner decision first).
+- Drafts (not built, owner/lawyer to check): `.claude/drafts/DATA_EXPORT_PLAN.md`, `.claude/drafts/GUEST_TERMS_AND_CONDITIONS.md`,
+  `OneDrive/MSP/ProManaged Legal/DRAFT Data Processing Agreement.md` (outside git).
+
 ## Shipped 2026-12-03 (3): supplier, support contact and version shown (owner FEATURE "build whatever you can without breaking anything", profile Claude) - commit "About this system: supplier, version, licence notices" in both repos
 - THE VERSION NUMBER: `includes/system-info.php` (RH_SYSTEM_VERSION, now 2026.12.1, + RH_SYSTEM_RELEASED). Raise it once
   per release, in Liwonde; the port copies it to Rosalyn's. Support email / phone / hours are EMPTY there until the owner
@@ -23,8 +33,6 @@ Deeper trackers to read next:
 - New root files: LICENSE (proprietary notice, owner to have a lawyer check) and THIRD-PARTY-NOTICES.md (PHPMailer
   LGPL 2.1, TCPDF LGPL 3.0, Font Awesome, flatpickr, Google Fonts). Keep it and the Licence page list in step.
 - Tests: licence_client 247/0, view_only 93/0, headless check licence page + footer at 1280 and 390. Review qa-auditor.
-- Not built (owner decision or content needed): Report a problem button, licence terms acceptance, What's new after
-  an update, full data export on exit, guest-site terms and conditions page, data processing agreement.
 
 ## Shipped 2026-12-03 (2): barcode scanning gaps fixed + "Selling by barcode" guides (owner "Write them now and fix the small gaps", profile Claude) - commit "Barcode scanning gaps + Selling by barcode guides" in both repos
 - admin/pos.php (browser JS): the three LATER lines below are fixed. Camera: every code it has taken is tracked by
