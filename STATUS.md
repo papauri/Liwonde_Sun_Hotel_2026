@@ -370,12 +370,15 @@ Measured 10-17 Nov: about 55 model calls per commit, 97% on Opus, department-lea
   Fix crate prices grid; Stock reports sortable grids (Grid view = whole range, cap 2,000), small units, plain Net
   quantity card. LATER: `?view[]=` gives a PHP warning; crate review list shows only the new unit price (batch/PO
   effects only in Preview); stale confirmBypass if requestSubmit is blocked; "1 units" for a blank unit.
-- (b) LATER round PARKED (owner 2026-11-30: "Leave the small fixes for later, we are worried about token usage").
-  Builder stopped mid-round (it had reached item 21, pos_kds cleanup), UNREVIEWED. Its partial diff of 33 files is saved
-  in `.claude/LATER_ROUND_PARTIAL.patch` (applies to 48027ca with `git apply`) and the files were reset to HEAD.
-  The 21-item list is in this block above (A, B1, sort, B2 LATERs) + recipe qa LATER (delete_recipe log, duplicate
-  ingredient lines, unit in log, half-cent rounding) + pos_kds cleanup. Item 11 may already have deleted
-  stock_budget_audit rows 1000/1001 on Liwonde (test rows only); check before redoing. Resume only when the owner asks.
+- (b) SHIPPED 2026-12-02 Liwonde 20dbb76 / Rosalyn's c87cf2c (owner 2026-12-02 "check if any of the small changes are
+  still not done and fix them"; qa-auditor PASS, accounting PASS): all 21 Sheet view LATER items + `?view[]=` warning +
+  "1 units". Parked patch applied, finished and removed. Rows removed on Liwonde (test DB): stock_adjustments
+  1019414/1019415, stock_batch_deductions 5787 (old pos test run). Left alone: stock_adjustments 1019410-1019413
+  (another session's 2026-12-01 smoke test, net zero).
+  LATER: presence keys differ between grid and List/Edit views (a grid user and an Edit-form user get no warning;
+  Reorder/Budget List views register nobody); pos_kds cleanup deletes the run's movements without checking they net to
+  zero; stock-recipes.php:482 still shows raw getMessage(); stock_budget.php:49 test interpolates two int-cast values;
+  rounding parity checked on PHP 8.3.3 only (check host version); first wastage cost is rounded by MySQL (estimate).
 - SHIPPED 2026-11-30 Liwonde 48027ca / Rosalyn's 384767b (qa-auditor PASS, accounting PASS): owner decision 2026-11-29:
   (1) recipe amount changes are logged in Staff activity "Price & value changes" from BOTH the grid and List view
   save_recipe (per dish + ingredient, old -> new, lines added/removed shown as none -> x / x -> removed, same
