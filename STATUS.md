@@ -40,7 +40,7 @@ Deeper trackers to read next:
   per release, in Liwonde; the port copies it to Rosalyn's. Support email / phone / hours are EMPTY there until the owner
   gives them (empty = not shown). Not editable from Settings on purpose.
 - Staff footer on every page: "System by ProManaged IT · Version 2026.12.1". Licence page: new "About this system"
-  panel (supplier, version, licence contact, support rows when filled, website, copyright, other software + licences).
+  panel (supplier, version, licence contact, support rows when filled, website, copyright; the "Other software used" list was removed 2026-12-03, owner: "we dont need people seeing all that").
 - Licence / trial / view-only messages: "contact your system provider" fallback is now "contact ProManaged IT (email,
   phone)" from system-info.php; a contact sent by the licence panel still wins.
 - New root files: LICENSE (proprietary notice, owner to have a lawyer check) and THIRD-PARTY-NOTICES.md (PHPMailer
