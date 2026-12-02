@@ -1,7 +1,7 @@
 # STATUS: Liwonde Sun Hotel 2026 (hotel PMS / HMS)
 
 **Read this first.** Any agent (Claude, Cline, another provider) should be able to continue from this file alone. Keep it
-current during work. Last updated: **2026-12-02**.
+current during work. Last updated: **2026-12-03**.
 
 This repo is a fork of the Rosalyn's platform (`../Rosalyns-hotel-2026`): most fixes go into both repos with the same
 commit message.
@@ -12,6 +12,26 @@ Deeper trackers to read next:
 - `.claude/BUILD_PLAN.md`
 - Rosalyn's `.claude/TASKS.md`, the live task tracker shared by both hotels
 
+## Docs catch-up 2026-12-03 (owner: "Lets update all this", profile Claude) - commit "Docs catch-up 2026-12-03" in both repos
+- Lines below were missing: the sessions that shipped them could not edit STATUS.md / GUIDES_AI_SYNC.md (other profiles
+  held them) and asked on the board. Added now, guides updated, sync log entries recorded as done.
+- Staff guides: 01-pos-till, 08-stock-orders, faq now say card last 4 + auth code are optional and the tile says
+  "No stock: ask manager". .claude/agents/manager-guides-lead.md (both repos) describes the picture-step pages.
+- Left out by the owner: the panel's deploy rollback plan (msp-control-panel/.claude/DEPLOY_ROLLBACK_PLAN.md, 2026-11-28,
+  not built) stays a later control-panel feature.
+- LATER: admin/pos.php ~12114 (camera-scan + button at the stock limit) still toasts "None on record: <item> (sale still
+  allowed)"; the tile and the barcode scan say "No stock: ask manager" / "ask a manager".
+
+## Shipped 2026-12-02: new panel signing key trusted (ClaudeWorkOne) - Liwonde 8a69acc / Rosalyn's de3b624
+- The old panel signing key was lost on the panel server; the panel has a new one and both hotels now trust it
+  (includes/licence-public-key.php only). OWNER TO DO: on both hotels, Update from Remote, then Check now.
+
+## Shipped 2026-12-02: POS card fields optional + "No stock: ask manager" (owner PATCH, profile Claude) - Liwonde f73ec6c + dbdebae / Rosalyn's 9935130 + 92516e3
+- Card (manual) on the till, Tables settle and Orders & Tabs settle (split legs too) needs neither the last 4 digits
+  nor the auth code ("we don't have any payment APIs"); typed digits must be all 4. Receipts (print, email, PDF) show
+  only what was typed. Tile with no stock on record: "No stock: ask manager" (still sellable); scan toast adds
+  "(no stock on record: ask a manager)". Test pos_kds_stock_accounting 222/0. Owner: deploy.
+- LATER: pos_kds_stock_accounting cleanup leaves the smoke "86 restore" pair and keeps its %TEMP% state file.
 ## Shipped 2026-12-02: Products screen keeps the stock link on rename / category move (owner PATCH, profile Claude) - Liwonde e9cdd39 / Rosalyn's 9d38dca
 - Only for presets with the restaurant off (Menu Management shows "Products"; not used by either hotel today). Moving a
   product to another category left its stock link on the old category slug: sales took nothing off, and rename + move
