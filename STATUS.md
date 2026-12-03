@@ -1,7 +1,7 @@
 # STATUS: Liwonde Sun Hotel 2026 (hotel PMS / HMS)
 
 **Read this first.** Any agent (Claude, Cline, another provider) should be able to continue from this file alone. Keep it
-current during work. Last updated: **2026-12-03**.
+current during work. Last updated: **2026-12-04**.
 
 This repo is a fork of the Rosalyn's platform (`../Rosalyns-hotel-2026`): most fixes go into both repos with the same
 commit message.
@@ -12,7 +12,17 @@ Deeper trackers to read next:
 - `.claude/BUILD_PLAN.md`
 - Rosalyn's `.claude/TASKS.md`, the live task tracker shared by both hotels
 
-## In progress 2026-12-03: Report a problem + licence terms + What's new / notices (owner FEATURE, profile Claude, panel session 07f4b39a) - UNCOMMITTED in Liwonde
+## Shipped 2026-12-04: Payments page cards + ledger tidy (owner PATCH "the top cards look ridiculous ... check table", profile Claude) - Liwonde e8b85e6 / Rosalyn's 570e77b
+- `admin/payments.php`: each of the 4 cards = figure + 1-2 short lines, explanations moved into a "?" by the card name.
+  Collected's line now counts only the payments in the figure (new `collected_count`, same CASE as `gross_collected`;
+  it said "140 txns" = every row incl. refunds/pending). No amount or link changed.
+- Ledger 11 -> 7 columns (Created/Type/Method/Receipt folded into Payment Date/Booking/Amount/Reference), "?" on every
+  header; fits at 1400px, scrolls sideways at <=1280 (normal fit-or-card desktop behaviour), cards at <=1024.
+- Guide 13 updated; tests finance_refunds/finance_filters updated, 5 finance suites pass; qa-auditor PASS.
+- LATER: `.ck-kpi--warn` / `--info` in shared `admin/css/admin-kpi.css` use gradients (UI rule says none) - affects every
+  page with those cards. LATER: "?" dot is a button inside a sortable header button (a11y nesting).
+
+## Shipped 2026-12-03 (5): Report a problem + licence terms + What's new / notices (owner FEATURE, profile Claude, panel session 07f4b39a) - commit a1c53b3 (notes below were written while in progress)
 - Contract: `msp-control-panel/.claude/SPEC_2026-12-03_report-terms-whatsnew.md` (sections 1, 2, 3, 6). Panel side built in
   parallel by the same session.
 - Hotel side built (not committed, review + browser check pending): new `includes/licence-extras.php` (pure readers +
