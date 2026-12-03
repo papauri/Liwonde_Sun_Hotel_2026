@@ -68,6 +68,11 @@ when prompted."
   list and marked "Not counted" in History. No figure changed. Guides: booking details (group section) + payment History.
   Assistant: 'did X pay' / group payment answers should say a Pending or Partial entry is not money received.
 
+- 2026-12-04 Record payment: received only (owner option 1, PATCH). Staff SEE: no Status choice on a new payment, a read-only
+  "Received" with a "?" (part or full payment is worked out from the amount). Opening an old Pending/Partial entry offers only
+  "Money received" (counts it, receipt, balance) or "Cancel this entry" (use it when the money never came or was re-entered).
+  Guides: Record payment / Payments + Manager Guides Money and End of Day. Assistant: never tell staff to pick Pending/Partial.
+
 ## Done 2026-12-03 (2) (owner: "Write them now and fix the small gaps"; commits "POS barcode scanning" + "Barcode scanning gaps + Selling by barcode guides" in both repos)
 
 - 2026-12-03 Till barcode scanning quick and exact (Liwonde 9c368d5 / Rosalyn's a5803ab) + gap fixes (same day): staff

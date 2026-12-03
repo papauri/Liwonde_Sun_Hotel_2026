@@ -22,8 +22,12 @@ each room, and a MWK 500,000 entry saved with Status "Partial" (= not received) 
 - LATER: list does not paginate; History title "entered as partial" vs line "status pending"; warning count leaves out
   failed/cancelled rows; rare no-uuid mis-join (same amount within 60 s with a deleted leg); unused $tol at line 100; no test
   for the refund/credit-note total.
-- NEXT (owner decided 2026-12-04, option 1): PATCH Record payment: a new payment offers only Completed; an old Pending/Partial
-  entry can be marked received or cancelled. Same rule on the Bookings list dialog. Then port both to Rosalyn's.
+- Ported to Rosalyn's ae42f67.
+- SHIPPED after it (owner option 1): Record payment saves every NEW payment as received (completed), whatever is posted;
+  an open Pending/Partial entry offers only "Money received" or "Cancel this entry" (+ hint: cancel it if the money was
+  already re-entered, or it counts twice). Part/full still from the amount. qa-auditor PASS; received_only 30/0 + 6 suites.
+  Out of scope: api/payments.php can still create pending/partial rows. LATER: payment-add.php:545 company Completed check
+  now unreachable; edit path writes no timeline event (pre-existing); group_record_payment n>=1 should equal room count.
 - Owner/accountant to confirm at Rosalyn's (staff fix the data, never us): 3 Dec bank amount (we expect 1,132,620.80; 566,310.40
   entered) and the 5 Nov amount (1,000,000 = cancel the 500,000 Partial entry on RBH2026729090).
 
