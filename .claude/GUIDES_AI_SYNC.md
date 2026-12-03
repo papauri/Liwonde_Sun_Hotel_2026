@@ -61,6 +61,13 @@ when prompted."
   filter or link changed. Guides: 13-finance-payments updated in the same commit (cards, row contents, row buttons were
   out of date: refund/edit/WhatsApp live in More). Assistant: no overlap (grep includes/ai). Manager Guides: no change.
 
+- 2026-12-04 Group payments list + "Not counted" (owner FEATURE after the Fanny Majeka group question; Liwonde only,
+  Rosalyn's port waits for the owner to look). Staff SEE on a group booking's page, under "Rooms in this group": a Group
+  payments list, one row per real payment (date, method, full amount, split per room, receipts), a "Receipts issued" line and
+  a warning when an entry is not counted. A payment that is pending/partial (not received) is greyed "Not counted" in the
+  list and marked "Not counted" in History. No figure changed. Guides: booking details (group section) + payment History.
+  Assistant: 'did X pay' / group payment answers should say a Pending or Partial entry is not money received.
+
 ## Done 2026-12-03 (2) (owner: "Write them now and fix the small gaps"; commits "POS barcode scanning" + "Barcode scanning gaps + Selling by barcode guides" in both repos)
 
 - 2026-12-03 Till barcode scanning quick and exact (Liwonde 9c368d5 / Rosalyn's a5803ab) + gap fixes (same day): staff

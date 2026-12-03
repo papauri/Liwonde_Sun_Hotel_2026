@@ -12,6 +12,21 @@ Deeper trackers to read next:
 - `.claude/BUILD_PLAN.md`
 - Rosalyn's `.claude/TASKS.md`, the live task tracker shared by both hotels
 
+## Shipped 2026-12-04 (Liwonde only; port to Rosalyn's after the owner looks): group payments list + "Not counted" (owner FEATURE, profile Claude)
+Why: Fanny Majeka's group at Rosalyn's (read-only lookups, owner OK) was confusing: each whole-group payment shows as half on
+each room, and a MWK 500,000 entry saved with Status "Partial" (= not received) looked like money. Display only, nothing written.
+- New includes/group-payments-list.php (rh_group_payments_list): one row per real payment, legs joined by client_uuid base, else
+  the whole-group note + same date/method/staff within 60 s on different rooms. Counted rule = recalculateBookingFinancials.
+- admin/booking-details.php: Group payments list under Rooms in this group, Receipts issued line, not-counted warning.
+  includes/booking-history-format.php: History marks not-counted payments. qa-auditor PASS; tests 24/0 + booking_history 88/0.
+- LATER: list does not paginate; History title "entered as partial" vs line "status pending"; warning count leaves out
+  failed/cancelled rows; rare no-uuid mis-join (same amount within 60 s with a deleted leg); unused $tol at line 100; no test
+  for the refund/credit-note total.
+- NEXT (owner decided 2026-12-04, option 1): PATCH Record payment: a new payment offers only Completed; an old Pending/Partial
+  entry can be marked received or cancelled. Same rule on the Bookings list dialog. Then port both to Rosalyn's.
+- Owner/accountant to confirm at Rosalyn's (staff fix the data, never us): 3 Dec bank amount (we expect 1,132,620.80; 566,310.40
+  entered) and the 5 Nov amount (1,000,000 = cancel the 500,000 Partial entry on RBH2026729090).
+
 ## Shipped 2026-12-04 (Liwonde first; Rosalyn's port next): panel "Sign out now" / "Delete (keep history)" for staff + check-in user (owner FEATURE, profile Claude, panel session 9370d6ac)
 Plan: `msp-control-panel/.claude/STAFF_SIGNOUT_PLAN.md` (spec-checked). Panel side shipped (panel e2a5db1).
 - New staff-change kinds `signout` (ends their sessions at the next request; they can sign straight back in) and `remove`
