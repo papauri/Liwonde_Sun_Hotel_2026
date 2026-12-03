@@ -72,6 +72,8 @@ when prompted."
   "Received" with a "?" (part or full payment is worked out from the amount). Opening an old Pending/Partial entry offers only
   "Money received" (counts it, receipt, balance) or "Cancel this entry" (use it when the money never came or was re-entered).
   Guides: Record payment / Payments + Manager Guides Money and End of Day. Assistant: never tell staff to pick Pending/Partial.
+  DONE 2026-12-04 for both entries above (owner asked): guides 07 + 13 (Liwonde 55a93a1 / Rosalyn's 2e2a3c5), Manager Guides
+  Bookings + Money and End of Day refreshed (Daily checklist unchanged). Still open: the Assistant part only.
 
 ## Done 2026-12-03 (2) (owner: "Write them now and fix the small gaps"; commits "POS barcode scanning" + "Barcode scanning gaps + Selling by barcode guides" in both repos)
 

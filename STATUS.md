@@ -28,6 +28,8 @@ each room, and a MWK 500,000 entry saved with Status "Partial" (= not received) 
   already re-entered, or it counts twice). Part/full still from the amount. qa-auditor PASS; received_only 30/0 + 6 suites.
   Out of scope: api/payments.php can still create pending/partial rows. LATER: payment-add.php:545 company Completed check
   now unreachable; edit path writes no timeline event (pre-existing); group_record_payment n>=1 should equal room count.
+- Rosalyn's 0f32a56. Group tables aligned (currency in headings, buttons uniform) b13b1a8 / de9c466. Guides 55a93a1 / 2e2a3c5;
+  Manager Guides Bookings + Money refreshed. Assistant wording still to sync (GUIDES_AI_SYNC Pending).
 - Owner/accountant to confirm at Rosalyn's (staff fix the data, never us): 3 Dec bank amount (we expect 1,132,620.80; 566,310.40
   entered) and the 5 Nov amount (1,000,000 = cancel the 500,000 Partial entry on RBH2026729090).
 
