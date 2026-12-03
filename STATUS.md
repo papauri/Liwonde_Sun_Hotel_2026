@@ -12,6 +12,22 @@ Deeper trackers to read next:
 - `.claude/BUILD_PLAN.md`
 - Rosalyn's `.claude/TASKS.md`, the live task tracker shared by both hotels
 
+## Shipped 2026-12-04 (Liwonde first; Rosalyn's port next): panel "Sign out now" / "Delete (keep history)" for staff + check-in user (owner FEATURE, profile Claude, panel session 9370d6ac)
+Plan: `msp-control-panel/.claude/STAFF_SIGNOUT_PLAN.md` (spec-checked). Panel side shipped (panel e2a5db1).
+- New staff-change kinds `signout` (ends their sessions at the next request; they can sign straight back in) and `remove`
+  (only once deactivated: hidden from the Users list, role counts and the panel's staff list; never signs in again by any
+  route; username/email stay reserved; history keeps the name). Never a super admin or the last active admin.
+- No DDL: two site_settings rows (sign-out stamps, removed ids) in `rh_licence_staff_setting_keys`. An unreadable removed
+  list refuses every per-person change. The catalog reports `kinds`; the check-in sends `user` {username, name} on a
+  signed-in web request only (mb-safe, fits 4096).
+- reviewer-critical PASS + security sign-off; licence_staff 114/0, licence_extras 145/0.
+- Owner test on Liwonde after deploy: sign a test person out; deactivate then delete a test person; look at the panel's
+  business page Recent check-ins (User column).
+- LATER: a broken removed row reads as empty (Users page would list them again and allow reactivation);
+  scripts/make-super-admin.php:87 can reactivate a removed person (still cannot sign in, but counts in last-admin checks);
+  the guard lets a request through on a DB fault (licence-guard.php:565, existing); a restored backup can bring back an
+  older removed list; three docs/ pages without the guard are not reached by Sign out now (same as deactivate).
+
 ## Shipped 2026-12-04: Payments page cards + ledger tidy (owner PATCH "the top cards look ridiculous ... check table", profile Claude) - Liwonde e8b85e6 / Rosalyn's 570e77b
 - `admin/payments.php`: each of the 4 cards = figure + 1-2 short lines, explanations moved into a "?" by the card name.
   Collected's line now counts only the payments in the figure (new `collected_count`, same CASE as `gross_collected`;
