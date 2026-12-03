@@ -52,6 +52,15 @@ when prompted."
   "how do I report a problem" -> footer link (if switched on), else the support email from rh_system_info(); settings
   keys licence_terms_accepted_version / _by / _at.
 
+- 2026-12-04 Payments page: plain cards + a ledger that fits (owner PATCH "the top cards look ridiculous ... check table";
+  commit "Payments: plain cards with ? helpers, ledger fits beside the sidebar" in both repos). Staff SEE: each of the 4
+  cards shows its figure + 1-2 short lines, the explanations moved into a "?" beside the card name; Collected's line now
+  counts only the payments in the figure ("N payments"; it said "140 txns" = every row incl. refunds and pending). Ledger: Created,
+  Type, Method and Receipt / Txn columns folded in (time + pencil "last changed" under Payment Date, type badge at the
+  top of Booking, method + VAT under Amount, receipt + Txn under Reference); every column name has a "?". No figure,
+  filter or link changed. Guides: 13-finance-payments updated in the same commit (cards, row contents, row buttons were
+  out of date: refund/edit/WhatsApp live in More). Assistant: no overlap (grep includes/ai). Manager Guides: no change.
+
 ## Done 2026-12-03 (2) (owner: "Write them now and fix the small gaps"; commits "POS barcode scanning" + "Barcode scanning gaps + Selling by barcode guides" in both repos)
 
 - 2026-12-03 Till barcode scanning quick and exact (Liwonde 9c368d5 / Rosalyn's a5803ab) + gap fixes (same day): staff
