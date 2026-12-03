@@ -12,6 +12,11 @@ Deeper trackers to read next:
 - `.claude/BUILD_PLAN.md`
 - Rosalyn's `.claude/TASKS.md`, the live task tracker shared by both hotels
 
+## Shipped 2026-12-04: Pending/Partial filters relabelled "(to be confirmed)" (owner PATCH, profile Claude)
+Payments Status filter + chip + Collected card line ("N records to be confirmed") and Invoices Payment Status: wording only,
+values and queries unchanged, "?" helper says how to close each old entry (Money received / Cancel this entry). Guide 13
+"Finding old entries". qa-quick PASS, headless check OK. Ported to Rosalyn's. Manager Guide wording: next sync.
+
 ## Shipped 2026-12-04 (Liwonde only; port to Rosalyn's after the owner looks): group payments list + "Not counted" (owner FEATURE, profile Claude)
 Why: Fanny Majeka's group at Rosalyn's (read-only lookups, owner OK) was confusing: each whole-group payment shows as half on
 each room, and a MWK 500,000 entry saved with Status "Partial" (= not received) looked like money. Display only, nothing written.

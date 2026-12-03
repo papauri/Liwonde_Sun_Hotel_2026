@@ -74,6 +74,11 @@ when prompted."
   Guides: Record payment / Payments + Manager Guides Money and End of Day. Assistant: never tell staff to pick Pending/Partial.
   DONE 2026-12-04 for both entries above (owner asked): guides 07 + 13 (Liwonde 55a93a1 / Rosalyn's 2e2a3c5), Manager Guides
   Bookings + Money and End of Day refreshed (Daily checklist unchanged). Still open: the Assistant part only.
+- 2026-12-04 Pending/Partial filters say "(to be confirmed)" (owner PATCH "better wording like tbc because we don't know
+  what happened"). Staff SEE: Payments Status filter "Pending or partial (to be confirmed)", "Pending (to be confirmed)",
+  "Partial (to be confirmed)" with a "?"; the Collected card line "N records to be confirmed · view these"; Invoices Payment
+  Status the same. Guide 13 #edit "Finding old entries" DONE. Assistant: call these entries "to be confirmed", never "part
+  payment". Manager Guides: Money and End of Day at the next sync.
 
 ## Done 2026-12-03 (2) (owner: "Write them now and fix the small gaps"; commits "POS barcode scanning" + "Barcode scanning gaps + Selling by barcode guides" in both repos)
 
