@@ -12,6 +12,22 @@ Deeper trackers to read next:
 - `.claude/BUILD_PLAN.md`
 - Rosalyn's `.claude/TASKS.md`, the live task tracker shared by both hotels
 
+## Shipped 2026-12-04: filter bars standardised like Bookings (owner "do the same so we are standardised", profile Claude)
+One shared .rh-filters bar (admin/css/admin-uniform.css) on payments, credit-notes, automated-emails, reviews, invoices,
+quotations: row 1 search + From/To; row 2 the drop-downs as an even grid with More filters / Filter / Clear docked at its end
+(never alone on a line); one control height (40px, 44px <=1024/touch); phones stack. Layout only: names, option values, queries
+unchanged; visible option text reworded ("Any reply", "Any topic"), buttons "Filter"/"Clear". Payments: helper paragraphs now
+"?" tips; More filters starts closed on desktop unless one is in use (shows "(N on)"). Receipts / shared .filter-bar untouched.
+Other filter pages surveyed (27): only a single search box, nothing to tidy. qa-auditor PASS; FormData identical at 5 widths.
+Ported to Rosalyn's. LATER: dead .filter-group listener invoices.php:1002; dead .filter-group rules in reviews.css; Filter
+buttons on payments/invoices lost the "Apply filters" tooltip (admin-main.js:1285 keys on .btn-filter).
+
+## Shipped 2026-12-04: Notices pill level with the Assistant button (owner PATCH, profile Claude) - Liwonde af35f59 / Rosalyn's ed5fdb2
+admin/includes/ai-panel.php + admin/css/ai-panel.css: the folded pill was placed once (before the button was lifted above the
+install bar or grew its count) and ignored page zoom; it now docks from the button's own position and follows it. Badge look:
+"Notices" + count chip, same height as the button. qa-auditor PASS; measured in a static harness (Assistant is off in the dev DB).
+LATER: white on #9a7c53 chip ~3.9:1 contrast.
+
 ## Shipped 2026-12-04: Bookings page tidy (owner "clean up the look ... New booking and Export like Calendar ... remove Tentative ... mobile", profile Claude)
 admin/bookings.php + admin/css/bookings.css, layout only (no query or form-field change): page head like the Calendar's (title left,
 Export CSV + New booking right; New booking only for people who can open create-booking.php); Tentative button removed (Status
