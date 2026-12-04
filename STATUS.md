@@ -12,6 +12,12 @@ Deeper trackers to read next:
 - `.claude/BUILD_PLAN.md`
 - Rosalyn's `.claude/TASKS.md`, the live task tracker shared by both hotels
 
+## Shipped 2026-12-04: Dashboard Movements card shows all its rows (owner "Yes", profile Claude)
+admin/css/dashboard.css: above 1024px the card no longer has a fixed 460px height with the list scrolling inside it
+(owner 2026-11-26 rule replaced): min 460px, grows with the rows (max 10 per page), pager right under the last row
+(the shared pager's full-page padding is turned off for this card only). The card's height now changes with the period.
+qa-quick PASS, headless 1100. Ported to Rosalyn's.
+
 ## Shipped 2026-12-04: Dashboard Movements rows aligned (owner PATCH "badge on top of the amount ... misaligned", profile Claude)
 admin/css/admin-cockpit.css only, scoped to .ck-today: fixed columns (date | guest | room | status + amount side by side |
 button) so every row lines up; room chip and booking line wrap instead of cutting off. Panel 620-859px: room on a second
