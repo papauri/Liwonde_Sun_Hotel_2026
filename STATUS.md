@@ -12,6 +12,18 @@ Deeper trackers to read next:
 - `.claude/BUILD_PLAN.md`
 - Rosalyn's `.claude/TASKS.md`, the live task tracker shared by both hotels
 
+## Shipped 2026-12-04: group payments made clear (owner FEATURE after the Fanny Majeka case, profile Claude)
+- Display only. `admin/payment-details.php`: for a group room's payment, the strip says "This room's share / total / owes";
+  new "Group payment" panel (whole amount, Paid on vs Entered on + "Entered N days after", who, split per room with receipts)
+  and "Group position" panel (received - refunds - credit-note moves = paid; billed all rooms - paid = left to pay; payments by
+  date; not-counted entries greyed, in no total). Uses rh_group_payments_list + rh_group_room_table.
+- `admin/includes/booking-status-info.php`: `rh_bk_pay_rows` (one batched query for the Bookings page) and `rh_bk_pay_info`
+  popup: payments by date, group-room share of the whole-group amount (note marker), refunds by payout day, pending = not
+  counted, "Extras and changes on the bill" line so the popup closes to Balance due; chase mode keeps room and group apart.
+- LATER: mirror split payments at Liwonde carry no whole-group note, so the "share of" hint is only proven on test rows.
+  LATER: "Extras and changes" is whatever the bill does not explain (a stale credit_balance would show there);
+  RBH2026461210's extras 450,300 = 1.5 x its stay total, looks like a stay-length change: owner/accountant to check at Rosalyn's.
+
 ## Shipped 2026-12-04: filter bars standardised like Bookings (owner "do the same so we are standardised", profile Claude)
 One shared .rh-filters bar (admin/css/admin-uniform.css) on payments, credit-notes, automated-emails, reviews, invoices,
 quotations: row 1 search + From/To; row 2 the drop-downs as an even grid with More filters / Filter / Clear docked at its end
