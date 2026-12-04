@@ -103,6 +103,13 @@ when prompted."
   Money guide (how to read a group payment). Assistant: "how much did the group pay / when" answers should use the same split
   and dates.
 
+- 2026-12-04 Staff activity day cards (owner FEATURE; Liwonde 08c9687 "Staff activity day cards: even layout plus hours,
+  top screens, last save and online status"). System Logs > Staff activity > Each person, each day: Active time on one line
+  (one time when first = last), time between first and last action, "Mostly on" top 3 screens (screen saves), last save,
+  a 24-hour strip of when they were active with the busiest hour, "?" dots on every figure; on today's cards admins and
+  managers also see "Online now · on <screen>" or "Idle N min". Guides: System Logs / Staff activity page. Assistant:
+  "what did X do today" answers can mention busiest hour and main screens. Manager Guides: Staff and Permissions (reading a day card).
+
 ## Done 2026-12-03 (2) (owner: "Write them now and fix the small gaps"; commits "POS barcode scanning" + "Barcode scanning gaps + Selling by barcode guides" in both repos)
 
 - 2026-12-03 Till barcode scanning quick and exact (Liwonde 9c368d5 / Rosalyn's a5803ab) + gap fixes (same day): staff

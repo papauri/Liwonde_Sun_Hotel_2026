@@ -12,6 +12,15 @@ Deeper trackers to read next:
 - `.claude/BUILD_PLAN.md`
 - Rosalyn's `.claude/TASKS.md`, the live task tracker shared by both hotels
 
+## Shipped 2026-12-04: Staff activity day cards (owner FEATURE, profile Claude) - Liwonde 08c9687 / Rosalyn's 6a5478a
+- System Logs > Staff activity > Each person, each day: Active time never wraps (one time when first = last), See what they
+  did level, chips one size, "?" dots, primary token. New from stored records only (no hook/schema change): time between first
+  and last action, "Mostly on" top 3 screens, last save, 24-hour strip + busiest hour, today's cards Online now / Idle
+  (admin + manager only, no IP). Files: admin/system-logs.php, admin/includes/staff-activity-lib.php, admin/css/system-logs.css.
+  Tests system_logs_activity 143/0, system_logs 62/0; qa-auditor PASS.
+- LATER: chip "?" sits inside the chip link (touch: first tap shows the tip, second opens the link); Last save picks MAX(id)
+  not newest created_at; maybe hide "Busiest hour" when the top count is 1 or tied.
+
 ## Shipped 2026-12-04: Payment details "?" helpers + aligned summary cards (owner PATCH, profile Claude) - Liwonde 7605101 / Rosalyn's 931cd41
 - The page's "?" used `wm-help` (admin-walkme.css/js load only on payment-add.php), so they rendered as grey squares; now
   `<i class="help" data-tip>` (help-tooltips.php, every page). `.rh-strip__cell` top-aligned (admin-components.css, shared:

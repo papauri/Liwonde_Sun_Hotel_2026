@@ -1120,3 +1120,4 @@ ASSUMPTION (2026-11-29, reactivate): a per-person-per-night package keeps the he
 ASSUMPTION (2026-11-29, reactivate): the "guest booked again" check (same email, room type, dates, active status, booking.php rule) is skipped when the booking has no email, and ignores deleted bookings.
 ASSUMPTION (2026-11-29, reactivate): occupancy is the stored occupancy_type (ga_plan when blank); the child rule is the room type's (rh_child_rule_for), as booking.php does.
 ASSUMPTION (2026-11-29, reactivate): the save checks reactivate_booking again inside includes/booking-reactivate.php (not only the page gate).
+ASSUMPTION (2026-12-04, staff activity cards): "smarter logs" = figures from records already stored (duration, top screens, last save, hour strip, presence on today's cards); no new logging, no page-view tracking.
