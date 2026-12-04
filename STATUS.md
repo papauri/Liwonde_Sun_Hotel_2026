@@ -12,6 +12,15 @@ Deeper trackers to read next:
 - `.claude/BUILD_PLAN.md`
 - Rosalyn's `.claude/TASKS.md`, the live task tracker shared by both hotels
 
+## Shipped 2026-12-04: Bookings page tidy (owner "clean up the look ... New booking and Export like Calendar ... remove Tentative ... mobile", profile Claude)
+admin/bookings.php + admin/css/bookings.css, layout only (no query or form-field change): page head like the Calendar's (title left,
+Export CSV + New booking right; New booking only for people who can open create-booking.php); Tentative button removed (Status
+filter already has it); filter bar = search/dates, quick dates, then the drop-downs as an even grid with More filters, Saved
+filters, Filter, Clear all at the end (1920: one line; 1400-800: 4+3). More filters opens leftwards inside the bar. Phones:
+Export CSV is an icon, drop-downs stay behind Filters. qa-auditor PASS (markup), qa-quick PASS (CSS), headless 1920/1400/1100/800/390.
+Ported to Rosalyn's. LATER: dead .bookings-toolbar__actions rules in admin-uniform.css:1144,1147; pop-out literal 10px/4px
+values; pop-out could clip at the left edge at 641-700px.
+
 ## Shipped 2026-12-04: Dashboard Movements card shows all its rows (owner "Yes", profile Claude)
 admin/css/dashboard.css: above 1024px the card no longer has a fixed 460px height with the list scrolling inside it
 (owner 2026-11-26 rule replaced): min 460px, grows with the rows (max 10 per page), pager right under the last row

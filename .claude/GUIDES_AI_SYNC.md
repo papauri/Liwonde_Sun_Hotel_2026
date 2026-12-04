@@ -80,6 +80,11 @@ when prompted."
   Status the same. Guide 13 #edit "Finding old entries" DONE. Assistant: call these entries "to be confirmed", never "part
   payment". Manager Guides: Money and End of Day at the next sync.
 
+- 2026-12-04 Bookings page tidy (owner PATCH; commit "Bookings page tidy" in both repos). Staff SEE: Export CSV and New booking
+  sit top right of the Bookings page (as on the Calendar); the Tentative button is gone (use Status = Tentative in the filters);
+  filters in one block, Filter/Clear all at the end. Guides: any step saying "click Tentative" or naming the old button row on
+  Bookings. Manager Guides: Bookings guide screenshots of the Bookings toolbar. Assistant: no overlap.
+
 ## Done 2026-12-03 (2) (owner: "Write them now and fix the small gaps"; commits "POS barcode scanning" + "Barcode scanning gaps + Selling by barcode guides" in both repos)
 
 - 2026-12-03 Till barcode scanning quick and exact (Liwonde 9c368d5 / Rosalyn's a5803ab) + gap fixes (same day): staff
