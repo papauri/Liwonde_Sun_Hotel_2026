@@ -12,7 +12,9 @@ Deeper trackers to read next:
 - `.claude/BUILD_PLAN.md`
 - Rosalyn's `.claude/TASKS.md`, the live task tracker shared by both hotels
 
-## Shipped 2026-12-04: group payments made clear (owner FEATURE after the Fanny Majeka case, profile Claude)
+## Shipped 2026-12-04: group payments made clear (owner FEATURE after the Fanny Majeka case, profile Claude) - Liwonde 2881956 / Rosalyn's 2b924f8
+- LATER (qa): rh_bk_pay_rows returns [] on a query error, so popups would show "Not matched" instead of the old "Latest
+  payment" line: return null instead. Inline style on the payment-details strip.
 - Display only. `admin/payment-details.php`: for a group room's payment, the strip says "This room's share / total / owes";
   new "Group payment" panel (whole amount, Paid on vs Entered on + "Entered N days after", who, split per room with receipts)
   and "Group position" panel (received - refunds - credit-note moves = paid; billed all rooms - paid = left to pay; payments by
