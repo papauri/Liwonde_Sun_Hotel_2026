@@ -12,6 +12,11 @@ Deeper trackers to read next:
 - `.claude/BUILD_PLAN.md`
 - Rosalyn's `.claude/TASKS.md`, the live task tracker shared by both hotels
 
+## Shipped 2026-12-04: Payment details "?" helpers + aligned summary cards (owner PATCH, profile Claude) - Liwonde 7605101 / Rosalyn's 931cd41
+- The page's "?" used `wm-help` (admin-walkme.css/js load only on payment-add.php), so they rendered as grey squares; now
+  `<i class="help" data-tip>` (help-tooltips.php, every page). `.rh-strip__cell` top-aligned (admin-components.css, shared:
+  booking-details, receipts, reports, visitor-analytics checked, labels level); `.rh-strip__valrow` keeps the total's "i" beside it.
+
 ## Shipped 2026-12-04: group payments made clear (owner FEATURE after the Fanny Majeka case, profile Claude) - Liwonde 2881956 / Rosalyn's 2b924f8
 - LATER (qa): rh_bk_pay_rows returns [] on a query error, so popups would show "Not matched" instead of the old "Latest
   payment" line: return null instead. Inline style on the payment-details strip.
