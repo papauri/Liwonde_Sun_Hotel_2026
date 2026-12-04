@@ -12,6 +12,11 @@ Deeper trackers to read next:
 - `.claude/BUILD_PLAN.md`
 - Rosalyn's `.claude/TASKS.md`, the live task tracker shared by both hotels
 
+## Shipped 2026-12-04: Dashboard Movements rows aligned (owner PATCH "badge on top of the amount ... misaligned", profile Claude)
+admin/css/admin-cockpit.css only, scoped to .ck-today: fixed columns (date | guest | room | status + amount side by side |
+button) so every row lines up; room chip and booking line wrap instead of cutting off. Panel 620-859px: room on a second
+line. Phones unchanged. qa-quick PASS, headless 1400/1100/900/390. Ported to Rosalyn's.
+
 ## Shipped 2026-12-04: Pending/Partial filters relabelled "(to be confirmed)" (owner PATCH, profile Claude)
 Payments Status filter + chip + Collected card line ("N records to be confirmed") and Invoices Payment Status: wording only,
 values and queries unchanged, "?" helper says how to close each old entry (Money received / Cancel this entry). Guide 13
