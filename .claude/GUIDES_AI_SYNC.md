@@ -111,6 +111,20 @@ when prompted."
   a 24-hour strip of when they were active with the busiest hour, "?" dots on every figure; on today's cards admins and
   managers also see "Online now · on <screen>" or "Idle N min". Guides: System Logs / Staff activity page. Assistant:
   "what did X do today" answers can mention busiest hour and main screens. Manager Guides: Staff and Permissions (reading a day card).
+- 2026-12-06 Reactivate: free room given + per-room review (owner FEATURE "Do your recommendations" A+B+C1; hash at ship).
+  Staff SEE/DO: Reactivate on an expired booking keeps its old room when free, otherwise gives another free room of the same
+  type ("Room 9 is taken now: room 14 given instead"; a booking that had no room gets one, "Room 14 given"); only when no room
+  is free for every night does it come back without a room. The review lists EVERY expired room of the group (ref, room type,
+  dates, then "Comes back: <room>" with old -> new price, or "Cannot come back: <reason>" in red: no <type> free for those
+  dates, payment recorded, check-in passed, tentative hold, guest booked again (ref), package gone, child limit, no joined pair
+  free) with a top line "All N rooms can come back" / "X of N rooms cannot come back: free rooms or move those guests, then
+  review again". Any blocked room = Confirm stays off (explained under the dialog) and nothing changes: still all or nothing.
+  Guides: the Reactivate section of the booking-details / expired bookings page. Manager Guides: Bookings (Reactivate).
+  Assistant (dept-ai-lead, not edited by rooms lead): includes/ai/ai-desk.php ~2837-2839 is now FALSE in two places:
+  "its rooms are still free" -> "its room type still has rooms free for those dates"; "(a single room already taken is left
+  unassigned: assign one as usual)" -> "(a room whose old room is taken gets another free room of the same type; only when none
+  is free is it left unassigned)"; add "the review lists every room of a group and why any cannot come back; one that cannot
+  stops the whole group".
 
 ## Done 2026-12-03 (2) (owner: "Write them now and fix the small gaps"; commits "POS barcode scanning" + "Barcode scanning gaps + Selling by barcode guides" in both repos)
 
