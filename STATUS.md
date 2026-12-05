@@ -12,6 +12,11 @@ Deeper trackers to read next:
 - `.claude/BUILD_PLAN.md`
 - Rosalyn's `.claude/TASKS.md`, the live task tracker shared by both hotels
 
+## Shipped 2026-12-06: Staff activity day cards line up (owner PATCH, profile Claude) - Liwonde a4708d7 / Rosalyn's c12e191
+- Each section (Active, By hour, figures, Mostly on/Last save, See what they did) starts at the same height in every card of a
+  row (CSS subgrid in admin/css/system-logs.css, flex fallback); the line under Active always shows ("All in the same minute").
+  Browser check 1500px + 390px; qa-auditor PASS.
+
 ## Shipped 2026-12-04: Staff activity day cards (owner FEATURE, profile Claude) - Liwonde 08c9687 / Rosalyn's 6a5478a
 - System Logs > Staff activity > Each person, each day: Active time never wraps (one time when first = last), See what they
   did level, chips one size, "?" dots, primary token. New from stored records only (no hook/schema change): time between first

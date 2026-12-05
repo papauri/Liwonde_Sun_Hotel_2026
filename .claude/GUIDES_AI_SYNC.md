@@ -103,6 +103,8 @@ when prompted."
   Money guide (how to read a group payment). Assistant: "how much did the group pay / when" answers should use the same split
   and dates.
 
+- 2026-12-06 Staff activity day cards line up (Liwonde a4708d7): sections sit level across cards; one-minute days read
+  "All in the same minute" under Active. Guides/Manager Guides: only if a screenshot of the cards is shown.
 - 2026-12-04 Staff activity day cards (owner FEATURE; Liwonde 08c9687 "Staff activity day cards: even layout plus hours,
   top screens, last save and online status"). System Logs > Staff activity > Each person, each day: Active time on one line
   (one time when first = last), time between first and last action, "Mostly on" top 3 screens (screen saves), last save,
